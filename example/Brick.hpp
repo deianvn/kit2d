@@ -25,12 +25,22 @@ public:
     int getHitsRemaining() const {
         return hits;
     }
+    float getWidth() const {
+        return width;
+    }
+    float getHeight() const {
+        return height;
+    }
 
 private:
     char type;
     int hits;
+    float width;
+    float height;
     std::vector<kit2d::TextureView> frames;
     std::vector<kit2d::TextureView> damagedFrames;
+    kit2d::Sprite healthyCostume;
+    kit2d::Sprite damagedCostume;
 };
 
 #endif

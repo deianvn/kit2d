@@ -2,70 +2,96 @@
 
 ## SpriteBatch
 
-`SpriteBatch` buffers textured quads and submits their triangles together with
-SDL's geometry renderer. Consecutive draws using the same texture, including
-different atlas regions, share one submission. Texture changes, a full buffer,
-blend-state changes, `flush()`, and `end()` submit pending geometry. Draw order is
-preserved; textures are not sorted. Draw calls copy vertex data into the batch;
-there is no queue of sprites to process later.
+`SpriteBatch` buffers configured `Sprite` objects and submits their textured
+quads together with SDL's geometry renderer. Consecutive sprites using the same
+texture, including different atlas regions, share one submission. Texture
+changes, a full buffer, blend-state changes, `flush()`, and `end()` submit
+pending geometry. Draw order is preserved; textures are not sorted. A batch
+copies each sprite's current frame and geometry when it is submitted.
 
 ```cpp
 kit2d::SpriteBatch batch { 1000 };
 kit2d::TextureView region { texture, kit2d::Rect { 20, 20, 50, 50 } };
+kit2d::Sprite first { texture };
+kit2d::Sprite second { region };
+kit2d::Sprite tinted { region };
+
+first.setPosition(10.0f, 10.0f);
+second.setPosition(100.0f, 10.0f);
+tinted.setPosition(160.0f, 10.0f);
+tinted.setSize(100.0f, 100.0f);
+tinted.setColor(0.0f, 1.0f, 0.0f);
 
 renderer.setColor(0, 0, 0, 255);
 renderer.clear();
 batch.begin(renderer);
-batch.draw(texture, 10.0f, 10.0f);
-batch.draw(region, 100.0f, 10.0f);
-batch.setColor(0.0f, 1.0f, 0.0f, 1.0f);
-batch.draw(region, 160.0f, 10.0f, 100.0f, 100.0f);
+batch.draw(first);
+batch.draw(second);
+batch.draw(tinted);
 batch.end();
 renderer.present();
 ```
 
-`begin()` without an argument uses the active SDL renderer. All `draw()` calls
-and `Sprite::draw(batch)` calls must occur between `begin()` and `end()`.
-Incorrect lifecycle calls throw `std::logic_error`. `flush()` submits geometry
-without ending the pass. `end()` does **not** present the frame.
-Do not mix other renderer draws or change the render target, viewport, or clip
-rectangle during a pass. These remain under the caller's control.
+`begin()` without an argument uses the active SDL renderer. Every
+`draw(Sprite&)` call must occur between `begin()` and `end()`. Incorrect
+lifecycle calls throw `std::logic_error`. `flush()` submits geometry without
+ending the pass. `end()` does **not** present the frame. Do not mix other
+renderer draws or change the render target, viewport, or clip rectangle during
+a pass. These remain under the caller's control.
 
-### Textures, regions, and transforms
+### Sprite configuration
 
 `TextureView` is kit2d's equivalent of a texture region: it refers to a texture
-and a pixel rectangle within it, without owning the texture. Keep textures alive
-until the batch has ended.
+and a pixel rectangle within it, without owning the texture. Assign it when
+constructing a `Sprite` or with `setTextureView()`. Keep textures alive while a
+sprite uses them.
 
-The draw overloads support whole textures, pixel source rectangles, texture
-views, explicit destination sizes, horizontal/vertical source flips, and
-normalized UV rectangles. Transformed draws take a local origin, destination
-width/height, independent X/Y scales, and rotation in degrees:
+A sprite owns its position, size, origin, scale, rotation, and tint. Configure
+those properties before passing it to the batch. Negative scale mirrors a sprite.
+Coordinates retain SDL's **top-left origin with Y increasing downward**; positive
+rotation is clockwise. Sprite dimensions must be non-negative.
+
+### Orthographic camera
+
+`OrthographicCamera` is the world-space equivalent of libGDX's
+`OrthographicCamera`; include it with `kit2d/scene.hpp`. Its `position` is the center of the view; `viewportWidth`
+and `viewportHeight` are world units at `zoom == 1`. Update it after changing its
+public state, then copy that projection into the batch before drawing:
 
 ```cpp
-batch.draw(region, x, y, originX, originY, width, height, scaleX, scaleY, rotation);
-batch.draw(texture, x, y, width, height, srcX, srcY, srcWidth, srcHeight, flipX, flipY);
-batch.draw(texture, x, y, width, height, u, v, u2, v2);
+kit2d::OrthographicCamera camera { 30.0f, 30.0f * height / width };
+camera.position = { camera.viewportWidth * 0.5f, camera.viewportHeight * 0.5f };
+
+kit2d::Sprite map { mapTexture };
+map.setSize(100.0f, 100.0f);
+
+// Each frame, after input has changed position, zoom, or rotation:
+camera.update();
+batch.setCamera(camera);
+batch.begin(renderer);
+batch.draw(map);
+batch.end();
 ```
 
-Unlike libGDX's default projection, coordinates retain SDL's **top-left origin
-with Y increasing downward**. Positive rotation is clockwise. Geometry preserves
-floating-point positions. Dimensions must be non-negative and UV coordinates
-must be in `[0, 1]`; reversed UV endpoints flip the image.
+`update()` gets the active renderer's output size. `update(screenWidth, screenHeight)`
+is available for an off-screen target or a known viewport. `translate(x, y)` and
+`rotate(degrees)` are convenience methods; `zoom`, `position`, and `rotation` can
+also be assigned directly. Zoom must remain positive. `getVisibleWidth()` and
+`getVisibleHeight()` return the effective viewport (`viewport * zoom`) for the
+same world-bounds clamping used in the libGDX example. A positive camera rotation
+rotates the view clockwise in Kit2D's Y-down coordinate system.
 
-For arbitrary quadrilaterals, use
-`draw(texture, const std::vector<SDL_Vertex>& vertices, offset, count)`.
-Offsets/counts are in vertices, and the count must be a multiple of four.
-Each group uses top-left, top-right, bottom-right, bottom-left corner order
-(indices `0,1,2,2,3,0`), with positions, normalized UVs, and byte RGBA colors.
-Raw vertex colors are used directly rather than multiplied by the batch tint.
+`setCamera()` snapshots the most recently updated camera, so sprites already
+queued in a batch retain their original projection. Call `clearCamera()` to return
+the batch to screen-space coordinates. Use `SpriteBatch` for camera-projected
+world rendering.
 
 ### Tinting and blending
 
-`setColor(r, g, b, a)` takes finite components in `[0, 1]` and defaults to opaque
-white. Tint is captured per quad, so changing it does not flush the batch or
-recolor previous draws. `Sprite` uses its own tint rather than the batch tint.
-Texture color/alpha modulation does not affect geometry draws.
+`Sprite::setColor(r, g, b, a)` takes finite components in `[0, 1]` and defaults
+to opaque white. Tint is captured when the sprite is submitted, so later changes
+do not recolor queued geometry. Texture color/alpha modulation does not affect
+geometry draws.
 
 Blending is enabled by default. `disableBlending()` makes draws replace
 destination pixels; `enableBlending()` restores alpha compositing. Changing this
@@ -75,7 +101,7 @@ submission so immediate drawing outside the batch is unaffected.
 ### Sprites and capacity
 
 Sprites support `setPosition()`, `setSize()`, `setOrigin()`, `setScale()`,
-`setRotation()`, and `setColor()`. `sprite.draw(batch)` captures the current frame
+`setRotation()`, and `setColor()`. `batch.draw(sprite)` captures the current frame
 and geometry. Transformed vertices are cached until properties or animation
 frames change, including direct edits to the existing public `position`.
 An explicit size is retained when replacing the texture sequence; otherwise the
@@ -109,10 +135,9 @@ draws; it never advances animation, including when a sprite is drawn more than
 once. Actors can therefore continue animating even when they are not drawn.
 
 `Stage` owns the begin/end pass and presents the frame. Call
-`sprite.draw(spriteBatch)` or `spriteBatch.draw()` in `Scene::render()` without
-another begin/end pair. Without `Stage`, call `sprite.update(deltaTime)` from
-your own update loop and draw it between `begin()`/`end()`.
-`sprite.draw(renderer)` remains available for immediate, unbatched drawing.
+`spriteBatch.draw(sprite)` in `Scene::render()` without another begin/end pair.
+Without `Stage`, call `sprite.update(deltaTime)` from your own update loop and
+submit it between `begin()`/`end()`.
 Delta time must be finite and non-negative. Invalid rates or delta times throw
 `std::invalid_argument`. Updates catch up across multiple frames after a slow tick
 and preserve fractional-frame progress.
@@ -127,26 +152,27 @@ the underlying textures alive while the sprite uses them.
 ## Actors
 
 `Actor` owns its current sprite and provides `act(deltaTime)` and
-`draw(spriteBatch)`, suitable for characters that select different animations
+`draw(spriteBatch)`, suitable for characters that select different costumes
 for movement directions:
 
 ```cpp
 kit2d::Sprite walkLeft { leftFrames, 8.0f };
 kit2d::Sprite walkRight { rightFrames, 8.0f };
-kit2d::Actor character { walkRight };
+kit2d::Actor character;
 character.setPosition(100.0f, 50.0f);
+character.dress(walkRight);
 
 if (facingLeft != wasFacingLeft) {
-    character.setSprite(facingLeft ? walkLeft : walkRight);
+    character.dress(facingLeft ? walkLeft : walkRight);
     wasFacingLeft = facingLeft;
 }
 ```
 
-`setSprite()` copies the supplied sprite, restarts its animation, and preserves
-the actor's position. Call it when the direction or animation changes, not on
-every update, to avoid restarting every tick. Actors do not share animation state
-with their source sprites or other actors. `getSprite()` provides mutable or const
-access to the current sprite; `getPosition()` returns its position.
+`dress()` copies the selected costume, restarts its animation, and preserves the
+actor's position. Keep named costume sprites in the actor subclass or controller,
+then dress the actor only when its state changes. Actors do not share animation
+state with their source costumes or other actors. `getPosition()` returns the
+actor's position.
 
 Call `character.act(deltaTime)` from `Scene::update()` and
 `character.draw(spriteBatch)` from `Scene::render()`. `act()` advances the current

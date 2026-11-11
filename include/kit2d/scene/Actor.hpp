@@ -9,11 +9,8 @@ namespace kit2d {
     class Actor {
     public:
         Actor() = default;
-        explicit Actor(Sprite sprite);
         virtual ~Actor() = default;
-        void setSprite(Sprite sprite);
-        Sprite& getSprite();
-        const Sprite& getSprite() const;
+        void dress(const Sprite& sprite);
         void setPosition(float x, float y);
         const Vec2& getPosition() const;
         virtual void prepare(AssetManager& assetManager);
@@ -21,7 +18,7 @@ namespace kit2d {
         virtual void draw(SpriteBatch& spriteBatch);
 
     private:
-        Sprite sprite;
+        Sprite costume;
     };
 
 }

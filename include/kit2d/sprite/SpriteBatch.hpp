@@ -2,6 +2,8 @@
 #define KIT2D_SPRITE_SPRITE_BATCH_HPP
 
 #include <cstddef>
+#include <functional>
+#include <stdexcept>
 #include <vector>
 
 #include "Sprite.hpp"
@@ -16,113 +18,28 @@ namespace kit2d {
         SpriteBatch& operator=(const SpriteBatch&) = delete;
         void begin();
         void begin(Renderer& renderer);
+        template <typename Camera>
+        void setCamera(const Camera& camera) {
+            if (!camera.isUpdated()) {
+                throw std::logic_error {
+                    "Camera must be updated before attaching it to a sprite batch"
+                };
+            }
+            if (isDrawing())
+                flush();
+            cameraProjection = [camera](const SDL_FPoint& point) {
+                const auto projected = camera.project({ point.x, point.y });
+                return SDL_FPoint { projected.x, projected.y };
+            };
+        }
+        void clearCamera();
+        bool hasCamera() const;
         void end();
         void flush();
         bool isDrawing() const;
-        void setColor(
-            float r,
-            float g,
-            float b,
-            float a = 1.0f
-        );
-        const SDL_Color& getColor() const;
         void enableBlending();
         void disableBlending();
         bool isBlendingEnabled() const;
-
-        void draw(
-            const Texture& texture,
-            float x,
-            float y
-        );
-        void draw(
-            const Texture& texture,
-            float x,
-            float y,
-            float width,
-            float height
-        );
-        void draw(
-            const Texture& texture,
-            float x,
-            float y,
-            int srcX,
-            int srcY,
-            int srcWidth,
-            int srcHeight
-        );
-        void draw(
-            const Texture& texture,
-            float x,
-            float y,
-            float width,
-            float height,
-            int srcX,
-            int srcY,
-            int srcWidth,
-            int srcHeight,
-            bool flipX = false,
-            bool flipY = false
-        );
-        void draw(
-            const Texture& texture,
-            float x,
-            float y,
-            float originX,
-            float originY,
-            float width,
-            float height,
-            float scaleX,
-            float scaleY,
-            float rotation,
-            int srcX,
-            int srcY,
-            int srcWidth,
-            int srcHeight,
-            bool flipX = false,
-            bool flipY = false
-        );
-        void draw(
-            const Texture& texture,
-            float x,
-            float y,
-            float width,
-            float height,
-            float u,
-            float v,
-            float u2,
-            float v2
-        );
-        void draw(
-            const Texture& texture,
-            const std::vector<SDL_Vertex>& vertices,
-            std::size_t offset,
-            std::size_t count
-        );
-        void draw(
-            const TextureView& region,
-            float x,
-            float y
-        );
-        void draw(
-            const TextureView& region,
-            float x,
-            float y,
-            float width,
-            float height
-        );
-        void draw(
-            const TextureView& region,
-            float x,
-            float y,
-            float originX,
-            float originY,
-            float width,
-            float height,
-            float scaleX,
-            float scaleY,
-            float rotation
-        );
         void draw(Sprite& sprite);
 
         int renderCalls { 0 };
@@ -139,10 +56,10 @@ namespace kit2d {
         std::size_t capacity;
         Renderer defaultRenderer;
         Renderer* renderer { nullptr };
+        std::function<SDL_FPoint(const SDL_FPoint&)> cameraProjection;
         SDL_Texture* lastTexture { nullptr };
         std::vector<SDL_Vertex> vertices;
         std::vector<int> indices;
-        SDL_Color color { 255, 255, 255, 255 };
         bool blendingEnabled { true };
     };
 

@@ -1,6 +1,8 @@
 #include "../include/kit2d/scene.hpp"
 #include "PlayScene.hpp"
 
+#include <memory>
+
 using namespace kit2d;
 
 void loop(Kit& kit);
@@ -15,6 +17,6 @@ void loop(Kit& kit) {
     Window window { "Neon Break - kit2d", bounds.x + (bounds.width - 480) / 2,
         bounds.y + (bounds.height - 800) / 2, 480, 800, Flags::WINDOW_SHOWN };
     kit2d::Stage stage { window };
-    stage.setScene(std::make_shared<PlayScene>(stage));
+    stage.setScene(std::make_unique<PlayScene>(stage));
     stage.play();
 }

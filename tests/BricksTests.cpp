@@ -122,49 +122,49 @@ namespace {
             return fixture.pixel(px, py);
         };
         const auto dim = draw();
-        check(
-            first.getSprite().getTextureViews().size() == 2 &&
-                first.getSprite().getFrameIndex() == 0,
-            "Bricks must use a real two-texture Sprite animation"
-        );
         board.act(0.25f);
         const auto bright = draw();
         check(
-            first.getSprite().getFrameIndex() == 1 && bright.r > dim.r && bright.g > dim.g,
-            "Sprite updates must visibly blink the rendered brick, not just change metadata"
+            bright.r > dim.r && bright.g > dim.g,
+            "Sprite updates must visibly blink the rendered brick"
         );
         draw();
-        check(
-            first.getSprite().getFrameIndex() == 1, "Drawing the board must not advance animations"
-        );
         board.act(0.25f);
         const auto repeated = draw();
         check(
-            first.getSprite().getFrameIndex() == 0 && repeated.r == dim.r && repeated.g == dim.g,
+            repeated.r == dim.r && repeated.g == dim.g,
             "The brick animation must loop back to its dim frame"
         );
 
         Brick armored { 0, 0, 34, 20, 'S' };
         armored.prepare(assets);
-        const auto healthyTexture = armored.getSprite().getTextureViews()[0].sdlTexture;
+        const auto drawArmored = [&] {
+            fixture.clear();
+            batch.begin(fixture.renderer);
+            armored.draw(batch);
+            batch.end();
+            return fixture.pixel(10, 10);
+        };
+        const auto healthy = drawArmored();
         check(
             armored.hit() == 0 && armored.getHitsRemaining() == 1 && !armored.isDestroyed(),
             "Armored bricks must survive the first hit"
         );
+        const auto damaged = drawArmored();
         check(
-            armored.getSprite().getTextureViews()[0].sdlTexture != healthyTexture &&
-                armored.getSprite().getFrameRate() == 8.0f,
-            "Damage must replace the Sprite texture sequence and make it blink faster"
+            damaged.r != healthy.r || damaged.g != healthy.g || damaged.b != healthy.b,
+            "Damage must visibly replace the brick costume"
         );
         check(
             armored.hit() == 100 && armored.isDestroyed() && armored.hit() == 0,
             "Destroying armor must award points exactly once"
         );
         armored.reset();
+        const auto restored = drawArmored();
         check(
-            armored.getHitsRemaining() == 2 && armored.getSprite().getFrameRate() == 4.0f &&
-                armored.getSprite().getTextureViews()[0].sdlTexture == healthyTexture,
-            "Restarting must restore the armor and its original animation"
+            armored.getHitsRemaining() == 2 && restored.r == healthy.r && restored.g == healthy.g &&
+                restored.b == healthy.b,
+            "Restarting must restore the armor and its original costume"
         );
     }
 

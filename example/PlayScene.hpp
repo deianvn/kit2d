@@ -13,7 +13,12 @@ public:
     void render(kit2d::SpriteBatch& spriteBatch) override;
 
 private:
+    bool updateIntro(float deltaTime);
+
     Board board;
+    kit2d::OrthographicCamera camera;
+    float introElapsed { 0.0f };
+    bool introComplete { false };
     int lastMouseX { 0 };
     bool mouseControl { false };
     bool spaceHeld { false };

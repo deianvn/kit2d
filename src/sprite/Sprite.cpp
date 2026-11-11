@@ -1,5 +1,4 @@
 #include "../../include/kit2d/sprite/Sprite.hpp"
-#include "../../include/kit2d/sprite/SpriteBatch.hpp"
 #include "Geometry.hpp"
 
 #include <cmath>
@@ -165,21 +164,6 @@ namespace kit2d {
         );
         cachedPosition = position;
         verticesDirty = false;
-    }
-
-    void Sprite::draw(SpriteBatch& batch) {
-        batch.draw(*this);
-    }
-
-    void Sprite::draw(Renderer& renderer) {
-        if (textureViews.empty() || !textureViews[frameIndex].sdlTexture)
-            return;
-        updateVertices();
-        const int indices[] { 0, 1, 2, 2, 3, 0 };
-        renderer.drawGeometry(
-            textureViews[frameIndex].sdlTexture, vertices.data(), static_cast<int>(vertices.size()),
-            indices, 6
-        );
     }
 
 }

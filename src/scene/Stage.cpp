@@ -1,6 +1,8 @@
 #include "../../include/kit2d/scene/Stage.hpp"
 #include "../../include/kit2d/scene/Scene.hpp"
 
+#include <utility>
+
 namespace kit2d {
 
     Stage::Stage(Window& window) : window(window) {
@@ -21,9 +23,9 @@ namespace kit2d {
         });
     }
 
-    void Stage::setScene(std::shared_ptr<Scene> scene) {
-        this->scene = scene;
-        scene->prepare();
+    void Stage::setScene(std::unique_ptr<Scene> scene) {
+        this->scene = std::move(scene);
+        this->scene->prepare();
     }
 
     void Stage::play() {

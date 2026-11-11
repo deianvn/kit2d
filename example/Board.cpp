@@ -95,8 +95,6 @@ Board::Board(
     : x(x), y(y), width(width), height(height) {
     if (width < 240 || height < 360)
         throw std::invalid_argument { "The playfield must be at least 240 by 360 pixels" };
-    paddle.getSprite().setSize(paddleWidth, paddleHeight);
-    ball.getSprite().setSize(ballRadius * 2.0f, ballRadius * 2.0f);
     serve();
 }
 
@@ -181,8 +179,12 @@ void Board::prepare(kit2d::AssetManager& assetManager) {
     assetManager.addTexture("paddle", makePaddleTexture());
     assetManager.addTexture("ball", makeBallTexture());
     pixel = assetManager.getTexture("pixel");
-    paddle.setSprite(kit2d::Sprite { assetManager.getTexture("paddle") });
-    ball.setSprite(kit2d::Sprite { assetManager.getTexture("ball") });
+    paddleCostume = kit2d::Sprite { assetManager.getTexture("paddle") };
+    paddleCostume.setSize(paddleWidth, paddleHeight);
+    ballCostume = kit2d::Sprite { assetManager.getTexture("ball") };
+    ballCostume.setSize(ballRadius * 2.0f, ballRadius * 2.0f);
+    paddle.dress(paddleCostume);
+    ball.dress(ballCostume);
     for (auto& brick : bricks)
         brick.prepare(assetManager);
     restart();
@@ -276,9 +278,8 @@ void Board::act(float deltaTime) {
 
 bool Board::collide(Brick& brick) {
     const auto& position = brick.getPosition();
-    const auto& sprite = brick.getSprite();
-    const float closestX = std::clamp(ballPosition.x, position.x, position.x + sprite.getWidth());
-    const float closestY = std::clamp(ballPosition.y, position.y, position.y + sprite.getHeight());
+    const float closestX = std::clamp(ballPosition.x, position.x, position.x + brick.getWidth());
+    const float closestY = std::clamp(ballPosition.y, position.y, position.y + brick.getHeight());
     kit2d::Vec2 normal { ballPosition.x - closestX, ballPosition.y - closestY };
     const float distance = normal.length();
     if (distance >= ballRadius)
@@ -369,8 +370,13 @@ void Board::drawRect(
     float height,
     SDL_Color color
 ) {
-    batch.setColor(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f);
-    batch.draw(pixel, x, y, width, height);
+    kit2d::Sprite rectangle { pixel };
+    rectangle.setPosition(x, y);
+    rectangle.setSize(width, height);
+    rectangle.setColor(
+        color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f
+    );
+    batch.draw(rectangle);
 }
 
 void Board::drawText(
@@ -425,9 +431,8 @@ void Board::draw(kit2d::SpriteBatch& batch) {
     for (const auto& brick : bricks) {
         if (!brick.isDestroyed()) {
             drawRect(
-                batch, brick.getPosition().x + 2, brick.getPosition().y + 3,
-                brick.getSprite().getWidth(), brick.getSprite().getHeight(),
-                SDL_Color { 4, 9, 19, 255 }
+                batch, brick.getPosition().x + 2, brick.getPosition().y + 3, brick.getWidth(),
+                brick.getHeight(), SDL_Color { 4, 9, 19, 255 }
             );
         }
     }
@@ -471,5 +476,4 @@ void Board::draw(kit2d::SpriteBatch& batch) {
         drawCenteredText(batch, instruction, panelY + 36, 2, white);
         drawCenteredText(batch, "R TO RESTART", panelY + 62, 2, muted);
     }
-    batch.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 }

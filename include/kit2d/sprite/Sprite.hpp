@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "../core/TextureView.hpp"
-#include "../core/Renderer.hpp"
 #include "Vec2.hpp"
 
 namespace kit2d {
@@ -48,8 +47,6 @@ namespace kit2d {
         const SDL_Color& getColor() const;
         void restart();
         void update(float deltaTime);
-        void draw(SpriteBatch& batch);
-        void draw(Renderer& renderer);
 
         Vec2 position;
         bool loop { true };

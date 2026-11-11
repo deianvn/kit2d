@@ -3,6 +3,7 @@
 
 #include "core.hpp"
 #include "sprite.hpp"
+#include "scene/OrthographicCamera.hpp"
 #include "scene/Stage.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Actor.hpp"

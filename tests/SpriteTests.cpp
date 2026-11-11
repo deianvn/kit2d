@@ -136,10 +136,10 @@ namespace {
 
         sprite.update(0.125f);
         batch.begin(renderer);
-        sprite.draw(batch);
-        sprite.draw(batch);
-        still.draw(batch);
-        empty.draw(batch);
+        batch.draw(sprite);
+        batch.draw(sprite);
+        batch.draw(still);
+        batch.draw(empty);
         batch.end();
         check(sprite.getFrameIndex() == 1, "Repeated draws must not advance animation");
         std::array<Uint8, 8> pixels {};
@@ -165,7 +165,7 @@ namespace {
         check(fixture.pixel(1, 0).g == 0, "Empty passes must not redraw previous geometry");
         sprite.update(0.125f);
         batch.begin(renderer);
-        sprite.draw(batch);
+        batch.draw(sprite);
         batch.end();
         check(
             sprite.getFrameIndex() == 2,
@@ -175,7 +175,7 @@ namespace {
         sprite.loop = false;
         sprite.update(10.0f);
         batch.begin(renderer);
-        sprite.draw(batch);
+        batch.draw(sprite);
         batch.end();
         check(
             SDL_RenderReadPixels(

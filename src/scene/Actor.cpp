@@ -1,44 +1,31 @@
 #include "../../include/kit2d/scene/Actor.hpp"
 
-#include <utility>
-
 namespace kit2d {
 
-    Actor::Actor(Sprite sprite) : sprite(std::move(sprite)) {
-        this->sprite.restart();
-    }
-
-    void Actor::setSprite(Sprite sprite) {
-        sprite.setPosition(this->sprite.position.x, this->sprite.position.y);
-        sprite.restart();
-        this->sprite = std::move(sprite);
-    }
-
-    Sprite& Actor::getSprite() {
-        return sprite;
-    }
-
-    const Sprite& Actor::getSprite() const {
-        return sprite;
+    void Actor::dress(const Sprite& sprite) {
+        const Vec2 position = costume.position;
+        costume = sprite;
+        costume.setPosition(position.x, position.y);
+        costume.restart();
     }
 
     void Actor::setPosition(float x, float y) {
-        sprite.setPosition(x, y);
+        costume.setPosition(x, y);
     }
 
     const Vec2& Actor::getPosition() const {
-        return sprite.position;
+        return costume.position;
     }
 
     void Actor::prepare(AssetManager&) {
     }
 
     void Actor::act(float deltaTime) {
-        sprite.update(deltaTime);
+        costume.update(deltaTime);
     }
 
     void Actor::draw(SpriteBatch& spriteBatch) {
-        sprite.draw(spriteBatch);
+        spriteBatch.draw(costume);
     }
 
 }
