@@ -33,7 +33,6 @@ PlayScene::PlayScene(kit2d::Stage& stage)
 void PlayScene::prepare() {
     board.load("assets/level.txt");
     board.prepare(assetManager);
-    SDL_GetMouseState(&lastMouseX, nullptr);
 }
 
 bool PlayScene::updateIntro(float deltaTime) {
@@ -63,47 +62,40 @@ bool PlayScene::updateIntro(float deltaTime) {
 }
 
 void PlayScene::update(float deltaTime) {
-    const Uint8* keys = SDL_GetKeyboardState(nullptr);
-    int mouseX = 0;
-    const Uint32 buttons = SDL_GetMouseState(&mouseX, nullptr);
-    const bool space = keys[SDL_SCANCODE_SPACE];
-    const bool click = buttons & SDL_BUTTON(SDL_BUTTON_LEFT);
-    const bool left = keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A];
-    const bool right = keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D];
-    const bool pause = keys[SDL_SCANCODE_P];
-    const bool restart = keys[SDL_SCANCODE_R];
-    const bool quit = keys[SDL_SCANCODE_ESCAPE];
+    const auto& input = getInput();
+    const auto& controller = input.controller(0);
+    const bool left = input.keys.isPressed(kit2d::Key::Left) ||
+        input.keys.isPressed(kit2d::Key::A) ||
+        controller.isPressed(kit2d::ControllerButton::DPadLeft);
+    const bool right = input.keys.isPressed(kit2d::Key::Right) ||
+        input.keys.isPressed(kit2d::Key::D) ||
+        controller.isPressed(kit2d::ControllerButton::DPadRight);
     const bool introJustCompleted = !introComplete && updateIntro(deltaTime);
-    Board::Input input;
+    Board::Input boardInput;
 
     if (introJustCompleted) {
-        input.launch = true;
+        boardInput.launch = true;
     } else if (introComplete) {
-        input.movement = static_cast<float>(right) - static_cast<float>(left);
-        if (mouseX != lastMouseX)
+        boardInput.movement = static_cast<float>(right) - static_cast<float>(left);
+        if (input.mouse.delta.x != 0)
             mouseControl = true;
         if (left || right)
             mouseControl = false;
-        input.usePointer = mouseControl;
-        input.pointerX = static_cast<float>(mouseX);
-        input.launch = (space && !spaceHeld) || (click && !clickHeld);
-        input.pause = pause && !pauseHeld;
-        input.restart = restart && !restartHeld;
+        boardInput.usePointer = mouseControl;
+        boardInput.pointerX = static_cast<float>(input.mouse.position.x);
+        boardInput.launch = input.keys.isJustPressed(kit2d::Key::Space) ||
+            input.mouse.isJustPressed(kit2d::MouseButton::Primary) ||
+            controller.isJustPressed(kit2d::ControllerButton::A);
+        boardInput.pause = input.keys.isJustPressed(kit2d::Key::P) ||
+            controller.isJustPressed(kit2d::ControllerButton::Start);
+        boardInput.restart = input.keys.isJustPressed(kit2d::Key::R);
     }
-    board.setInput(input);
+    board.setInput(boardInput);
     board.act(deltaTime);
-    if (quit && !quitHeld) {
-        SDL_Event event {};
-        event.type = SDL_QUIT;
-        if (SDL_PushEvent(&event) < 0)
-            throw kit2d::Err {};
+    if (input.keys.isJustPressed(kit2d::Key::Escape) ||
+        controller.isJustPressed(kit2d::ControllerButton::Back)) {
+        getStage().close();
     }
-    lastMouseX = mouseX;
-    spaceHeld = space;
-    clickHeld = click;
-    pauseHeld = pause;
-    restartHeld = restart;
-    quitHeld = quit;
 }
 
 void PlayScene::render(kit2d::SpriteBatch& spriteBatch) {

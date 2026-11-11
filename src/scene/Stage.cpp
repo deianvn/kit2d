@@ -32,6 +32,18 @@ namespace kit2d {
         window.loop();
     }
 
+    void Stage::close() {
+        window.close();
+    }
+
+    Input& Stage::getInput() {
+        return window.getInput();
+    }
+
+    const Input& Stage::getInput() const {
+        return window.getInput();
+    }
+
     Rect Stage::bounds() {
         return window.getBounds();
     }

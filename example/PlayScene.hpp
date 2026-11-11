@@ -19,13 +19,7 @@ private:
     kit2d::OrthographicCamera camera;
     float introElapsed { 0.0f };
     bool introComplete { false };
-    int lastMouseX { 0 };
     bool mouseControl { false };
-    bool spaceHeld { false };
-    bool clickHeld { false };
-    bool pauseHeld { false };
-    bool restartHeld { false };
-    bool quitHeld { false };
 };
 
 #endif

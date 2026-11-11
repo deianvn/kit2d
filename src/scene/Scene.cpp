@@ -20,6 +20,18 @@ namespace kit2d {
         return *stage;
     }
 
+    const Stage& Scene::getStage() const {
+        return *stage;
+    }
+
+    Input& Scene::getInput() {
+        return stage->getInput();
+    }
+
+    const Input& Scene::getInput() const {
+        return stage->getInput();
+    }
+
     void Scene::prepare() {
     }
 

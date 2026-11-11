@@ -8,7 +8,7 @@ using namespace kit2d;
 void loop(Kit& kit);
 
 int main() {
-    Kit { Flags::INIT_VIDEO }.run(loop);
+    Kit { Flags::INIT_VIDEO | Flags::INIT_GAMECONTROLLER }.run(loop);
     return 0;
 }
 

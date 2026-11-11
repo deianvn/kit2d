@@ -6,6 +6,7 @@
 #include "core/Err.hpp"
 #include "core/Point.hpp"
 #include "core/Rect.hpp"
+#include "core/Input.hpp"
 #include "core/Window.hpp"
 #include "core/Texture.hpp"
 #include "core/TextureView.hpp"

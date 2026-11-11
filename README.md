@@ -181,6 +181,39 @@ for movement or direction selection and call `Actor::act(deltaTime)` to advance
 animation. `prepare(AssetManager&)` remains the resource-loading hook.
 The bricks example uses this update/draw separation.
 
+## Input
+
+`Window` translates device events into an `Input` snapshot. A `Scene` obtains it with
+`getInput()`, so gameplay code does not depend on SDL:
+
+```cpp
+const auto& input = getInput();
+
+if (input.keys.isPressed(kit2d::Key::A)) {
+    // Move left while A is held.
+}
+if (input.keys.isJustPressed(kit2d::Key::Space)) {
+    // Launch once.
+}
+if (input.controller(0).isPressed(kit2d::ControllerButton::DPadLeft)) {
+    // The first controller is moving left.
+}
+if (input.mouse.isJustPressed(kit2d::MouseButton::Primary)) {
+    // React to a click.
+}
+if (input.isTouched()) {
+    const kit2d::Touch& touch = input.touch();
+    // Use touch.position and touch.delta.
+}
+```
+
+`isPressed()` reports a held button or key. `isJustPressed()` and
+`isJustReleased()` apply only to the current frame. Mouse and touch positions are
+window coordinates; their deltas and mouse scroll values are accumulated per frame.
+Up to four controllers and ten simultaneous touches are supported. A disconnected
+controller is safe to query and reports no pressed buttons. Initialize Kit with
+`Flags::INIT_GAMECONTROLLER` to receive controller input.
+
 ## Code style
 
 Use four spaces for indentation and a 100-column line limit. Function declarations

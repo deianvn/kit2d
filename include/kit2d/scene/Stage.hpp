@@ -13,6 +13,9 @@ namespace kit2d {
         Stage(Window& window);
         void setScene(std::unique_ptr<Scene> scene);
         void play();
+        void close();
+        Input& getInput();
+        const Input& getInput() const;
         Rect bounds();
 
     private:
