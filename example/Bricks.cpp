@@ -1,9 +1,10 @@
 #include "../include/kit2d/scene.hpp"
-#include "PlayScene.hpp"
+#include "BricksScene.hpp"
 
 #include <memory>
 
 using namespace kit2d;
+
 
 void loop(Kit& kit);
 

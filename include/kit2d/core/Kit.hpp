@@ -14,15 +14,19 @@ namespace kit2d {
 
         Kit(uint32_t flags);
         ~Kit();
+
         void run(KitRunnable kitRunnable);
         void delay(int milliseconds);
         int countDisplays();
         void useDisplay(int displayIndex);
         const Point getDisplaySize(int displayIndex);
+
         const Point getDisplaySize() {
             return getDisplaySize(displayIndex);
         }
+
         const Rect getDisplayBounds(int displayIndex);
+
         const Rect getDisplayBounds() {
             return getDisplayBounds(displayIndex);
         }

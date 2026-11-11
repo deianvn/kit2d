@@ -1,13 +1,13 @@
-#ifndef KIT2D_EXAMPLE_PLAY_SCENE_HPP
-#define KIT2D_EXAMPLE_PLAY_SCENE_HPP
+#ifndef KIT2D_BRICKS_SCENE_HPP
+#define KIT2D_BRICKS_SCENE_HPP
 
 #include "../include/kit2d/scene.hpp"
 
 #include "Board.hpp"
 
-class PlayScene : public kit2d::Scene {
+class BricksScene : public kit2d::Scene {
 public:
-    PlayScene(kit2d::Stage& stage);
+    BricksScene(kit2d::Stage& stage);
     void prepare() override;
     void update(float deltaTime) override;
     void render(kit2d::SpriteBatch& spriteBatch) override;
