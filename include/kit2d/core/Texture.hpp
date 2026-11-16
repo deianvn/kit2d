@@ -18,7 +18,7 @@ namespace kit2d {
         void loadFromFile(const char* path);
         const Point& getSize() const;
 
-        // Creates a solid-colour render-target texture (requires an active renderer)
+        // Creates a solid-colour render-target texture (requires an active graphics context)
         static Texture createSolid(
             int width,
             int height,

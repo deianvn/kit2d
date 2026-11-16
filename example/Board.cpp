@@ -38,49 +38,49 @@ namespace {
         auto texture = kit2d::Texture::createSolid(
             width, height, channel(color.r), channel(color.g), channel(color.b)
         );
-        kit2d::Renderer renderer;
-        renderer.setTarget(&texture);
-        renderer.setColor(color.r, color.g, color.b, 255);
-        renderer.fillRect(kit2d::Rect { 2, 2, width - 4, 2 });
-        renderer.setColor(225, 240, 255, 255);
-        renderer.fillRect(kit2d::Rect { 2, 2, bright ? width - 4 : width / 3, 1 });
-        renderer.setColor(channel(color.r) / 2, channel(color.g) / 2, channel(color.b) / 2, 255);
-        renderer.fillRect(kit2d::Rect { 0, height - 3, width, 3 });
-        renderer.fillRect(kit2d::Rect { width - 2, 0, 2, height });
-        renderer.setTarget();
+        kit2d::Graphics graphics;
+        graphics.setTarget(&texture);
+        graphics.setColor(color.r, color.g, color.b, 255);
+        graphics.fillRect(kit2d::Rect { 2, 2, width - 4, 2 });
+        graphics.setColor(225, 240, 255, 255);
+        graphics.fillRect(kit2d::Rect { 2, 2, bright ? width - 4 : width / 3, 1 });
+        graphics.setColor(channel(color.r) / 2, channel(color.g) / 2, channel(color.b) / 2, 255);
+        graphics.fillRect(kit2d::Rect { 0, height - 3, width, 3 });
+        graphics.fillRect(kit2d::Rect { width - 2, 0, 2, height });
+        graphics.setTarget();
         return texture;
     }
 
     kit2d::Texture makePaddleTexture() {
         auto texture = kit2d::Texture::createSolid(84, 14, 144, 164, 193);
-        kit2d::Renderer renderer;
-        renderer.setTarget(&texture);
-        renderer.setColor(225, 240, 255, 255);
-        renderer.fillRect(kit2d::Rect { 9, 2, 66, 3 });
-        renderer.setColor(45, 70, 100, 255);
-        renderer.fillRect(kit2d::Rect { 9, 10, 66, 4 });
-        renderer.setColor(98, 229, 244, 255);
-        renderer.fillRect(kit2d::Rect { 0, 0, 9, 14 });
-        renderer.fillRect(kit2d::Rect { 75, 0, 9, 14 });
-        renderer.setTarget();
+        kit2d::Graphics graphics;
+        graphics.setTarget(&texture);
+        graphics.setColor(225, 240, 255, 255);
+        graphics.fillRect(kit2d::Rect { 9, 2, 66, 3 });
+        graphics.setColor(45, 70, 100, 255);
+        graphics.fillRect(kit2d::Rect { 9, 10, 66, 4 });
+        graphics.setColor(98, 229, 244, 255);
+        graphics.fillRect(kit2d::Rect { 0, 0, 9, 14 });
+        graphics.fillRect(kit2d::Rect { 75, 0, 9, 14 });
+        graphics.setTarget();
         return texture;
     }
 
     kit2d::Texture makeBallTexture() {
         auto texture = kit2d::Texture::createSolid(12, 12, 0, 0, 0, 0);
-        kit2d::Renderer renderer;
-        renderer.setTarget(&texture);
+        kit2d::Graphics graphics;
+        graphics.setTarget(&texture);
         for (int y = 0; y < 12; ++y) {
             for (int x = 0; x < 12; ++x) {
                 const float dx = x - 5.5f, dy = y - 5.5f;
                 if (dx * dx + dy * dy > 36.0f)
                     continue;
                 const Uint8 shade = x + y < 11 ? 255 : 170;
-                renderer.setColor(shade, 240, 255, 255);
-                renderer.drawPoint(x, y);
+                graphics.setColor(shade, 240, 255, 255);
+                graphics.drawPoint(x, y);
             }
         }
-        renderer.setTarget();
+        graphics.setTarget();
         return texture;
     }
 

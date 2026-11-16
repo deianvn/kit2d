@@ -210,7 +210,7 @@ namespace kit2d {
 
     void Window::loop() {
         SDL_Event event;
-        Renderer renderer;
+        Graphics graphics;
         running = true;
         uint64_t currentTime = SDL_GetPerformanceCounter(), lastTime;
 
@@ -296,7 +296,7 @@ namespace kit2d {
             if (!running)
                 break;
             if (onRenderCallback != nullptr) {
-                onRenderCallback(renderer);
+                onRenderCallback(graphics);
             }
         }
     }

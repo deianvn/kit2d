@@ -1,24 +1,24 @@
 #include <iostream>
 #include <string>
-#include "../../include/kit2d/core/Renderer.hpp"
+#include "../../include/kit2d/core/Graphics.hpp"
 #include "../../include/kit2d/core/Err.hpp"
 #include "Context.hpp"
 
 namespace kit2d {
 
-    Renderer::Renderer() {
+    Graphics::Graphics() {
     }
 
-    Renderer::~Renderer() {
+    Graphics::~Graphics() {
     }
 
-    void Renderer::setTarget(Texture* texture) {
+    void Graphics::setTarget(Texture* texture) {
         SDL_Texture* target = texture ? texture->sdlTexture : nullptr;
         if (SDL_SetRenderTarget(Context::handle, target) != 0)
             throw Err {};
     }
 
-    void Renderer::setClipRect(const Rect* rect) {
+    void Graphics::setClipRect(const Rect* rect) {
         if (rect) {
             SDL_Rect sdlRect { rect->x, rect->y, rect->width, rect->height };
             SDL_RenderSetClipRect(Context::handle, &sdlRect);
@@ -27,7 +27,7 @@ namespace kit2d {
         }
     }
 
-    void Renderer::setColor(
+    void Graphics::setColor(
         uint8_t r,
         uint8_t g,
         uint8_t b,
@@ -37,12 +37,19 @@ namespace kit2d {
             throw Err {};
     }
 
-    void Renderer::clear() {
+    Point Graphics::getOutputSize() const {
+        Point size;
+        if (SDL_GetRendererOutputSize(Context::handle, &size.x, &size.y) != 0)
+            throw Err {};
+        return size;
+    }
+
+    void Graphics::clear() {
         if (SDL_RenderClear(Context::handle) != 0)
             throw Err {};
     }
 
-    void Renderer::draw(
+    void Graphics::draw(
         Texture& texture,
         int x,
         int y
@@ -58,7 +65,7 @@ namespace kit2d {
             throw Err {};
     }
 
-    void Renderer::draw(
+    void Graphics::draw(
         TextureView textureView,
         int x,
         int y
@@ -75,7 +82,7 @@ namespace kit2d {
             throw Err {};
     }
 
-    void Renderer::drawGeometry(
+    void Graphics::drawGeometry(
         SDL_Texture* texture,
         const SDL_Vertex* vertices,
         int vertexCount,
@@ -103,12 +110,12 @@ namespace kit2d {
             throw Err {};
     }
 
-    void Renderer::drawPoint(int x, int y) {
+    void Graphics::drawPoint(int x, int y) {
         if (SDL_RenderDrawPoint(Context::handle, x, y) != 0)
             throw Err {};
     }
 
-    void Renderer::drawLine(
+    void Graphics::drawLine(
         int x1,
         int y1,
         int x2,
@@ -118,19 +125,19 @@ namespace kit2d {
             throw Err {};
     }
 
-    void Renderer::drawRect(const Rect& rect) {
+    void Graphics::drawRect(const Rect& rect) {
         SDL_Rect sdlRect { rect.x, rect.y, rect.width, rect.height };
         if (SDL_RenderDrawRect(Context::handle, &sdlRect) != 0)
             throw Err {};
     }
 
-    void Renderer::fillRect(const Rect& rect) {
+    void Graphics::fillRect(const Rect& rect) {
         SDL_Rect sdlRect { rect.x, rect.y, rect.width, rect.height };
         if (SDL_RenderFillRect(Context::handle, &sdlRect) != 0)
             throw Err {};
     }
 
-    void Renderer::present() {
+    void Graphics::present() {
         SDL_RenderPresent(Context::handle);
     }
 }

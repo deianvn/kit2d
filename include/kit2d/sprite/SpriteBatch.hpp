@@ -2,12 +2,11 @@
 #define KIT2D_SPRITE_SPRITE_BATCH_HPP
 
 #include <cstddef>
-#include <functional>
-#include <stdexcept>
 #include <vector>
 
+#include "Projection.hpp"
 #include "Sprite.hpp"
-#include "../core/Renderer.hpp"
+#include "../core/Graphics.hpp"
 
 namespace kit2d {
 
@@ -17,23 +16,10 @@ namespace kit2d {
         SpriteBatch(const SpriteBatch&) = delete;
         SpriteBatch& operator=(const SpriteBatch&) = delete;
         void begin();
-        void begin(Renderer& renderer);
-        template <typename Camera>
-        void setCamera(const Camera& camera) {
-            if (!camera.isUpdated()) {
-                throw std::logic_error {
-                    "Camera must be updated before attaching it to a sprite batch"
-                };
-            }
-            if (isDrawing())
-                flush();
-            cameraProjection = [camera](const SDL_FPoint& point) {
-                const auto projected = camera.project({ point.x, point.y });
-                return SDL_FPoint { projected.x, projected.y };
-            };
-        }
-        void clearCamera();
-        bool hasCamera() const;
+        void begin(Graphics& graphics);
+        void setProjection(Projection projection);
+        void clearProjection();
+        bool hasProjection() const;
         void end();
         void flush();
         bool isDrawing() const;
@@ -54,9 +40,9 @@ namespace kit2d {
         );
 
         std::size_t capacity;
-        Renderer defaultRenderer;
-        Renderer* renderer { nullptr };
-        std::function<SDL_FPoint(const SDL_FPoint&)> cameraProjection;
+        Graphics defaultGraphics;
+        Graphics* graphics { nullptr };
+        Projection projection;
         SDL_Texture* lastTexture { nullptr };
         std::vector<SDL_Vertex> vertices;
         std::vector<int> indices;

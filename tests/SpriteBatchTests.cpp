@@ -48,10 +48,10 @@ namespace {
         checkThrows<std::logic_error>([&] { batch.flush(); });
         check(!batch.isDrawing(), "New batches must not be drawing");
 
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         check(batch.isDrawing(), "begin must start drawing");
         checkThrows<std::logic_error>([&] { batch.begin(); });
-        checkThrows<std::logic_error>([&] { batch.begin(fixture.renderer); });
+        checkThrows<std::logic_error>([&] { batch.begin(fixture.graphics); });
         batch.end();
         check(
             !batch.isDrawing() && batch.renderCalls == 0, "Empty batches must submit no geometry"
@@ -63,11 +63,11 @@ namespace {
         batch.end();
         checkColor(
             fixture.pixel(0, 0), { 255, 255, 255, 255 },
-            "Parameterless begin must use the active renderer"
+            "Parameterless begin must use the active graphics context"
         );
 
         sprite.setPosition(40.0f, 0.0f);
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         for (int i = 0; i < 1001; ++i)
             batch.draw(sprite);
         batch.end();
@@ -75,7 +75,7 @@ namespace {
             batch.renderCalls == 2 && batch.maxSpritesInBatch == 1000,
             "The default buffer must hold exactly 1000 sprites"
         );
-        largest.begin(fixture.renderer);
+        largest.begin(fixture.graphics);
         for (int i = 0; i < 8192; ++i)
             largest.draw(sprite);
         largest.end();
@@ -95,7 +95,7 @@ namespace {
         auto red4 = makeSprite(red, 4.0f, 0.0f);
         auto green3 = makeSprite(green, 3.0f, 0.0f);
         kit2d::SpriteBatch batch { 2 };
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         batch.draw(red0);
         batch.draw(red1);
         check(batch.renderCalls == 0, "Drawing must buffer sprites until a flush is needed");
@@ -117,7 +117,7 @@ namespace {
         );
         checkColor(fixture.pixel(3, 0), { 0, 255, 0, 255 }, "Sprites must use the correct texture");
 
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         check(
             batch.renderCalls == 0 && batch.maxSpritesInBatch == 2,
             "begin must reset renderCalls but preserve lifetime peak capacity"
@@ -131,7 +131,7 @@ namespace {
         checkColor(fixture.pixel(0, 0), { 255, 0, 0, 255 }, "Batching must preserve painter order");
 
         batch.maxSpritesInBatch = 0;
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         batch.draw(red0);
         batch.flush();
         batch.flush();
@@ -145,14 +145,14 @@ namespace {
     void testTextureViewsAndTransforms(test::RenderFixture& fixture) {
         fixture.clear();
         auto atlas = kit2d::Texture::createSolid(2, 2, 255, 255, 255);
-        fixture.renderer.setTarget(&atlas);
-        fixture.renderer.setColor(255, 0, 0, 255);
-        fixture.renderer.fillRect({ 0, 0, 1, 1 });
-        fixture.renderer.setColor(0, 255, 0, 255);
-        fixture.renderer.fillRect({ 1, 0, 1, 1 });
-        fixture.renderer.setColor(0, 0, 255, 255);
-        fixture.renderer.fillRect({ 0, 1, 1, 1 });
-        fixture.renderer.setTarget();
+        fixture.graphics.setTarget(&atlas);
+        fixture.graphics.setColor(255, 0, 0, 255);
+        fixture.graphics.fillRect({ 0, 0, 1, 1 });
+        fixture.graphics.setColor(0, 255, 0, 255);
+        fixture.graphics.fillRect({ 1, 0, 1, 1 });
+        fixture.graphics.setColor(0, 0, 255, 255);
+        fixture.graphics.fillRect({ 0, 1, 1, 1 });
+        fixture.graphics.setTarget();
 
         kit2d::Sprite full { kit2d::TextureView { atlas } };
         full.setPosition(0.0f, 0.0f);
@@ -173,7 +173,7 @@ namespace {
         verticalFlip.setScale(1.0f, -1.0f);
 
         kit2d::SpriteBatch batch;
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         batch.draw(full);
         batch.draw(region);
         batch.draw(stretched);
@@ -203,7 +203,7 @@ namespace {
         );
 
         kit2d::Sprite invalid { kit2d::TextureView { atlas, { 1, 1, 2, 2 } } };
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         checkThrows<std::invalid_argument>([&] { batch.draw(invalid); });
         batch.end();
     }
@@ -222,7 +222,7 @@ namespace {
         mirrored.setSize(2.0f, 2.0f);
         mirrored.setScale(-1.0f, 1.0f);
         kit2d::SpriteBatch batch;
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         batch.draw(rotated);
         batch.draw(scaled);
         batch.draw(mirrored);
@@ -271,7 +271,7 @@ namespace {
 
         kit2d::SpriteBatch batch;
         check(batch.isBlendingEnabled(), "Blending must be enabled by default");
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         batch.draw(transparentRed);
         batch.disableBlending();
         check(batch.renderCalls == 1, "Blend-state changes must flush pending sprites first");
@@ -300,7 +300,7 @@ namespace {
             mode == SDL_BLENDMODE_ADD, "Geometry submissions must restore the texture blend mode"
         );
         checkThrows<kit2d::Err>([&] {
-            fixture.renderer.drawGeometry(white.sdlTexture, nullptr, 4, nullptr, 6);
+            fixture.graphics.drawGeometry(white.sdlTexture, nullptr, 4, nullptr, 6);
         });
         if (SDL_GetTextureBlendMode(white.sdlTexture, &mode) != 0)
             throw kit2d::Err {};

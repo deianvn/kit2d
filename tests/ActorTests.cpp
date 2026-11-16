@@ -47,7 +47,7 @@ namespace {
         kit2d::SpriteBatch batch;
         const auto drawActor = [&] {
             fixture.clear();
-            batch.begin(fixture.renderer);
+            batch.begin(fixture.graphics);
             actor.draw(batch);
             batch.end();
             return fixture.pixel(2, 1);
@@ -103,7 +103,7 @@ namespace {
         kit2d::Actor empty;
         kit2d::SpriteBatch batch;
         checkThrows<std::logic_error>([&] { empty.draw(batch); });
-        batch.begin(fixture.renderer);
+        batch.begin(fixture.graphics);
         empty.draw(batch);
         batch.end();
         check(batch.renderCalls == 0, "Actors without a costume must submit no geometry");

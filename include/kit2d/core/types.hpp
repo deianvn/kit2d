@@ -3,11 +3,11 @@
 
 #include <functional>
 
-#include "Renderer.hpp"
+#include "Graphics.hpp"
 
 namespace kit2d {
 
-    using OnRenderCallback = std::function<void(Renderer& renderer)>;
+    using OnRenderCallback = std::function<void(Graphics& graphics)>;
     using OnUpdateCallback = std::function<void(float deltaTime)>;
 
 }

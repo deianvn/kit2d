@@ -1,4 +1,4 @@
-#include "BricksScene.hpp"
+#include "BricksStage.hpp"
 
 #include <algorithm>
 
@@ -22,20 +22,20 @@ namespace {
 
 }
 
-PlayScene::PlayScene(kit2d::Stage& stage)
-    : Scene(stage), board(0, 0, stage.bounds().width, stage.bounds().height),
-      camera(static_cast<float>(stage.bounds().width), static_cast<float>(stage.bounds().height)) {
+BricksStage::BricksStage(kit2d::Application& application)
+    : Stage(application, kit2d::Viewport { 480.0f, 800.0f, kit2d::Viewport::Fit }),
+      board(0, 0, 480, 800), camera(getViewport().getCamera()) {
 
     camera.position = { camera.viewportWidth * 0.5f, camera.viewportHeight * 0.26f };
     camera.zoom = 0.45f;
 }
 
-void PlayScene::prepare() {
+void BricksStage::prepare() {
     board.load("assets/level.txt");
     board.prepare(assetManager);
 }
 
-bool PlayScene::updateIntro(float deltaTime) {
+bool BricksStage::updateIntro(float deltaTime) {
     introElapsed = std::min(introElapsed + deltaTime, introDuration);
     const kit2d::Vec2 upper { camera.viewportWidth * 0.5f, camera.viewportHeight * 0.26f };
     const kit2d::Vec2 lower { camera.viewportWidth * 0.5f, camera.viewportHeight * 0.72f };
@@ -61,7 +61,7 @@ bool PlayScene::updateIntro(float deltaTime) {
     return true;
 }
 
-void PlayScene::update(float deltaTime) {
+void BricksStage::update(float deltaTime) {
     const auto& input = getInput();
     const auto& controller = input.controller(0);
     const bool left = input.keys.isPressed(kit2d::Key::Left) ||
@@ -82,7 +82,9 @@ void PlayScene::update(float deltaTime) {
         if (left || right)
             mouseControl = false;
         boardInput.usePointer = mouseControl;
-        boardInput.pointerX = static_cast<float>(input.mouse.position.x);
+        boardInput.pointerX = getViewport().unproject({
+            static_cast<float>(input.mouse.position.x),
+            static_cast<float>(input.mouse.position.y) }).x;
         boardInput.launch = input.keys.isJustPressed(kit2d::Key::Space) ||
             input.mouse.isJustPressed(kit2d::MouseButton::Primary) ||
             controller.isJustPressed(kit2d::ControllerButton::A);
@@ -94,12 +96,10 @@ void PlayScene::update(float deltaTime) {
     board.act(deltaTime);
     if (input.keys.isJustPressed(kit2d::Key::Escape) ||
         controller.isJustPressed(kit2d::ControllerButton::Back)) {
-        getStage().close();
+        getApplication().close();
     }
 }
 
-void PlayScene::render(kit2d::SpriteBatch& spriteBatch) {
-    camera.update();
-    spriteBatch.setCamera(camera);
+void BricksStage::render(kit2d::SpriteBatch& spriteBatch) {
     board.draw(spriteBatch);
 }

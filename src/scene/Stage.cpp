@@ -1,51 +1,79 @@
 #include "../../include/kit2d/scene/Stage.hpp"
-#include "../../include/kit2d/scene/Scene.hpp"
+#include "../../include/kit2d/scene/Application.hpp"
 
 #include <utility>
 
 namespace kit2d {
 
-    Stage::Stage(Window& window) : window(window) {
-        window.onUpdate([this](float deltaTime) {
-            if (this->scene)
-                this->scene->update(deltaTime);
-        });
-
-        window.onRender([this](Renderer& renderer) {
-            if (this->scene) {
-                renderer.setColor(0, 0, 0, 255);
-                renderer.clear();
-                spriteBatch.begin(renderer);
-                this->scene->render(spriteBatch);
-                spriteBatch.end();
-                renderer.present();
-            }
-        });
+    Stage::Stage() : Stage(Viewport { 1.0f, 1.0f, Viewport::Stretch }) {
     }
 
-    void Stage::setScene(std::unique_ptr<Scene> scene) {
-        this->scene = std::move(scene);
-        this->scene->prepare();
+    Stage::Stage(Viewport viewport)
+        : application(nullptr), viewport(std::move(viewport)) {
     }
 
-    void Stage::play() {
-        window.loop();
+    Stage::Stage(Application& application)
+        : Stage(application, Viewport { static_cast<float>(application.bounds().width),
+              static_cast<float>(application.bounds().height), Viewport::Stretch }) {
     }
 
-    void Stage::close() {
-        window.close();
+    Stage::Stage(Application& application, Viewport viewport)
+        : application(&application), viewport(std::move(viewport)) {
+        updateViewport();
+    }
+
+    Stage::~Stage() {
+    }
+
+    void Stage::setApplication(Application& application) {
+        this->application = &application;
+        updateViewport();
+    }
+
+    Application& Stage::getApplication() {
+        return *application;
+    }
+
+    const Application& Stage::getApplication() const {
+        return *application;
     }
 
     Input& Stage::getInput() {
-        return window.getInput();
+        return application->getInput();
     }
 
     const Input& Stage::getInput() const {
-        return window.getInput();
+        return application->getInput();
     }
 
-    Rect Stage::bounds() {
-        return window.getBounds();
+    void Stage::updateViewport() {
+        if (!application)
+            return;
+        const auto bounds = application->bounds();
+        if (bounds.width > 0 && bounds.height > 0)
+            viewport.update(bounds.width, bounds.height);
+    }
+
+    void Stage::setViewport(Viewport viewport) {
+        this->viewport = std::move(viewport);
+        updateViewport();
+    }
+
+    Viewport& Stage::getViewport() {
+        return viewport;
+    }
+
+    const Viewport& Stage::getViewport() const {
+        return viewport;
+    }
+
+    void Stage::prepare() {
+    }
+
+    void Stage::update(float deltaTime) {
+    }
+
+    void Stage::render(SpriteBatch& spriteBatch) {
     }
 
 }

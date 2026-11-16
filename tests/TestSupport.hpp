@@ -56,8 +56,8 @@ namespace test {
             Uint8 b = 0,
             Uint8 a = 255
         ) {
-            renderer.setColor(r, g, b, a);
-            renderer.clear();
+            graphics.setColor(r, g, b, a);
+            graphics.clear();
         }
 
         SDL_Color pixel(int x, int y) const {
@@ -74,7 +74,7 @@ namespace test {
             SDL_FreeSurface };
         std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> sdlRenderer { nullptr,
             SDL_DestroyRenderer };
-        kit2d::Renderer renderer;
+        kit2d::Graphics graphics;
     };
 
 }

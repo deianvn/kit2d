@@ -12,6 +12,7 @@
 #include "Texture.hpp"
 #include "TextureView.hpp"
 #include "Atlas.hpp"
+#include "Sound.hpp"
 
 namespace kit2d {
 
@@ -31,12 +32,16 @@ namespace kit2d {
         void addTexture(const char* id, Texture&& texture);
         TextureView getTexture(const char* id);
 
+        void loadSound(const char* path);
+        const Sound& getSound(const char* id) const;
+
         void addAtlas(const char* id, Atlas atlas);
         void loadAtlas(const char* path);
 
     private:
         TextureMap textureMap;
         AtlasMap atlasMap;
+        std::map<std::string, Sound> soundMap;
         std::atomic<bool> processing { false };
         std::queue<std::function<void()>> processes {};
         std::future<void> asyncFuture;

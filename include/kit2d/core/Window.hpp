@@ -8,7 +8,7 @@
 #include "SDL2.hpp"
 #include "types.hpp"
 #include "Input.hpp"
-#include "Renderer.hpp"
+#include "Graphics.hpp"
 #include "Texture.hpp"
 #include "Flags.hpp"
 #include "Rect.hpp"

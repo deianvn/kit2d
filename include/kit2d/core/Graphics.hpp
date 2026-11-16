@@ -1,5 +1,5 @@
-#ifndef KIT2D_CORE_RENDERER_HPP
-#define KIT2D_CORE_RENDERER_HPP
+#ifndef KIT2D_CORE_GRAPHICS_HPP
+#define KIT2D_CORE_GRAPHICS_HPP
 
 #include "SDL2.hpp"
 #include "Rect.hpp"
@@ -8,10 +8,10 @@
 
 namespace kit2d {
 
-    class Renderer {
+    class Graphics {
     public:
-        Renderer();
-        virtual ~Renderer();
+        Graphics();
+        virtual ~Graphics();
         void setTarget(Texture* texture = nullptr);
         void setClipRect(const Rect* rect = nullptr);
         void setColor(
@@ -20,6 +20,7 @@ namespace kit2d {
             uint8_t b,
             uint8_t a
         );
+        Point getOutputSize() const;
         void clear();
         void draw(
             Texture& texture,

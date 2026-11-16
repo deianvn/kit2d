@@ -28,6 +28,17 @@ namespace kit2d {
         return TextureView { textureMap.find(std::string { id })->second };
     }
 
+    void AssetManager::loadSound(const char* path) {
+        processes.push([this, path = std::string { path }] {
+            if (soundMap.find(path) == soundMap.end())
+                soundMap.emplace(path, Sound { path.c_str() });
+        });
+    }
+
+    const Sound& AssetManager::getSound(const char* id) const {
+        return soundMap.at(id);
+    }
+
     void AssetManager::addAtlas(const char* id, Atlas atlas) {
     }
 

@@ -42,7 +42,7 @@ namespace kit2d {
 
     void OrthographicCamera::update() {
         if (!Context::handle) {
-            throw std::logic_error { "Camera update requires an active renderer" };
+            throw std::logic_error { "Camera update requires an active graphics context" };
         }
         int screenWidth = 0;
         int screenHeight = 0;
@@ -65,6 +65,16 @@ namespace kit2d {
         cosine = std::cos(radians);
         sine = std::sin(radians);
         updated = true;
+    }
+
+    Projection OrthographicCamera::getProjection() const {
+        if (!updated) {
+            throw std::logic_error { "Camera must be updated before creating a projection" };
+        }
+        const auto snapshot = *this;
+        return [snapshot](const Vec2& world) {
+            return snapshot.project(world);
+        };
     }
 
     Vec2 OrthographicCamera::project(const Vec2& world) const {

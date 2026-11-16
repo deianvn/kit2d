@@ -3,7 +3,7 @@
 ## SpriteBatch
 
 `SpriteBatch` buffers configured `Sprite` objects and submits their textured
-quads together with SDL's geometry renderer. Consecutive sprites using the same
+quads through SDL's geometry API. Consecutive sprites using the same
 texture, including different atlas regions, share one submission. Texture
 changes, a full buffer, blend-state changes, `flush()`, and `end()` submit
 pending geometry. Draw order is preserved; textures are not sorted. A batch
@@ -11,6 +11,7 @@ copies each sprite's current frame and geometry when it is submitted.
 
 ```cpp
 kit2d::SpriteBatch batch { 1000 };
+kit2d::Graphics graphics;
 kit2d::TextureView region { texture, kit2d::Rect { 20, 20, 50, 50 } };
 kit2d::Sprite first { texture };
 kit2d::Sprite second { region };
@@ -22,22 +23,22 @@ tinted.setPosition(160.0f, 10.0f);
 tinted.setSize(100.0f, 100.0f);
 tinted.setColor(0.0f, 1.0f, 0.0f);
 
-renderer.setColor(0, 0, 0, 255);
-renderer.clear();
-batch.begin(renderer);
+graphics.setColor(0, 0, 0, 255);
+graphics.clear();
+batch.begin(graphics);
 batch.draw(first);
 batch.draw(second);
 batch.draw(tinted);
 batch.end();
-renderer.present();
+graphics.present();
 ```
 
-`begin()` without an argument uses the active SDL renderer. Every
+`begin()` without an argument uses the active graphics context. Every
 `draw(Sprite&)` call must occur between `begin()` and `end()`. Incorrect
 lifecycle calls throw `std::logic_error`. `flush()` submits geometry without
 ending the pass. `end()` does **not** present the frame. Do not mix other
-renderer draws or change the render target, viewport, or clip rectangle during
-a pass. These remain under the caller's control.
+`Graphics` drawing calls or change the render target, viewport, or clip rectangle
+during a pass. These remain under the caller's control.
 
 ### Sprite configuration
 
@@ -67,13 +68,13 @@ map.setSize(100.0f, 100.0f);
 
 // Each frame, after input has changed position, zoom, or rotation:
 camera.update();
-batch.setCamera(camera);
-batch.begin(renderer);
+batch.setProjection(camera.getProjection());
+batch.begin(graphics);
 batch.draw(map);
 batch.end();
 ```
 
-`update()` gets the active renderer's output size. `update(screenWidth, screenHeight)`
+`update()` gets the active graphics context's output size. `update(screenWidth, screenHeight)`
 is available for an off-screen target or a known viewport. `translate(x, y)` and
 `rotate(degrees)` are convenience methods; `zoom`, `position`, and `rotation` can
 also be assigned directly. Zoom must remain positive. `getVisibleWidth()` and
@@ -81,10 +82,39 @@ also be assigned directly. Zoom must remain positive. `getVisibleWidth()` and
 same world-bounds clamping used in the libGDX example. A positive camera rotation
 rotates the view clockwise in Kit2D's Y-down coordinate system.
 
-`setCamera()` snapshots the most recently updated camera, so sprites already
-queued in a batch retain their original projection. Call `clearCamera()` to return
-the batch to screen-space coordinates. Use `SpriteBatch` for camera-projected
-world rendering.
+`SpriteBatch` does not depend on a camera. `OrthographicCamera::getProjection()`
+returns a snapshot of its most recently updated transform; pass it to
+`setProjection()`. A `Projection` is any callable that maps world `Vec2` coordinates
+to screen coordinates, so custom projections use the same batch API. Sprites already
+queued in a batch retain their original projection. Call `clearProjection()` to return
+the batch to screen-space coordinates.
+
+### Stage viewports
+
+Each Stage owns its viewport and camera. Configure it in the stage constructor:
+
+```cpp
+BricksStage::BricksStage(kit2d::Application& application)
+    : Stage(application, kit2d::Viewport { 480.0f, 800.0f, kit2d::Viewport::Fit }) {
+}
+```
+
+Alternatively, call `stage.setViewport(viewport)`. Application updates and applies
+the active stage's projection automatically before rendering. Different stages can
+use different world sizes, sizing policies, and camera state.
+
+`Fit` shows the complete world with black bars, `Fill` fills the window and crops,
+and `Stretch` scales each axis independently. Resizing preserves camera position,
+rotation, and zoom. Application scales for high-DPI output and clips drawing to the
+visible area. `Stage(application)` defaults to a Stretch viewport with the current
+window size as its world size. For a stage constructed without an Application,
+supply a viewport explicitly; the no-argument constructor uses a 1 × 1 world.
+
+Access the camera inside a stage with `getViewport().getCamera()`. Convert window
+mouse/touch coordinates to world coordinates using `getViewport().unproject({ x, y })`;
+`project()` performs the inverse. Coordinates in the black bars map outside the
+visible world. Application attaches a stage and updates its viewport before
+calling `prepare()`.
 
 ### Tinting and blending
 
@@ -129,14 +159,14 @@ The frame rate defaults to 12 frames per second and can be changed with
 progress through the current frame. `getFrameIndex()` returns the zero-based
 current frame.
 
-`Stage` forwards the window's delta time **in seconds** to `Scene::update()`.
+`Application` forwards the window's delta time **in seconds** to `Stage::update()`.
 Update sprites or actors there, independently of rendering. `SpriteBatch` only
 draws; it never advances animation, including when a sprite is drawn more than
 once. Actors can therefore continue animating even when they are not drawn.
 
-`Stage` owns the begin/end pass and presents the frame. Call
-`spriteBatch.draw(sprite)` in `Scene::render()` without another begin/end pair.
-Without `Stage`, call `sprite.update(deltaTime)` from your own update loop and
+`Application` owns the begin/end pass and presents the frame. Call
+`spriteBatch.draw(sprite)` in `Stage::render()` without another begin/end pair.
+Without `Application`, call `sprite.update(deltaTime)` from your own update loop and
 submit it between `begin()`/`end()`.
 Delta time must be finite and non-negative. Invalid rates or delta times throw
 `std::invalid_argument`. Updates catch up across multiple frames after a slow tick
@@ -174,16 +204,44 @@ then dress the actor only when its state changes. Actors do not share animation
 state with their source costumes or other actors. `getPosition()` returns the
 actor's position.
 
-Call `character.act(deltaTime)` from `Scene::update()` and
-`character.draw(spriteBatch)` from `Scene::render()`. `act()` advances the current
+Call `character.act(deltaTime)` from `Stage::update()` and
+`character.draw(spriteBatch)` from `Stage::render()`. `act()` advances the current
 sprite; draw only submits its current frame to the batch. Override `Actor::act()`
 for movement or direction selection and call `Actor::act(deltaTime)` to advance
 animation. `prepare(AssetManager&)` remains the resource-loading hook.
 The bricks example uses this update/draw separation.
 
+## Audio
+
+`Audio` mixes reusable WAV `Sound` resources, including overlapping instances.
+Create Audio inside the Kit lifetime; its destructor closes the device. Audio
+initializes the audio subsystem automatically. No additional library is required.
+
+```cpp
+kit2d::Audio audio;
+kit2d::Sound hit { "assets/hit.wav" };
+const auto playback = audio.play(hit, 0.7f);
+const auto background = audio.play(hit, 0.3f, true);
+audio.pause(background);
+audio.resume(background);
+audio.stop(background);
+audio.setVolume(0.5f); // Master volume.
+```
+
+Volumes range from zero to one. `isPlaying(playback)` returns false for paused,
+finished, or stopped instances. Playback IDs belong to the Audio instance that
+created them; stale IDs safely do nothing. `stopAll()` stops every instance.
+Playing instances retain their sample data if the source Sound is destroyed or
+reloaded. Sounds are decoded fully into memory as 48 kHz stereo floating-point
+samples; this API is intended for effects and short loops, not streamed music.
+
+AssetManager supports queued `loadSound(path)`, followed by `process()` and
+`getSound(path)`. Device access is synchronized with the audio callback. Use
+resource loading on the application thread and finish playback before destroying Kit.
+
 ## Input
 
-`Window` translates device events into an `Input` snapshot. A `Scene` obtains it with
+`Window` translates device events into an `Input` snapshot. A `Stage` obtains it with
 `getInput()`, so gameplay code does not depend on SDL:
 
 ```cpp

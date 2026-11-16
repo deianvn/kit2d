@@ -1,7 +1,7 @@
 #ifndef KIT2D_SCENE_ORTHOGRAPHIC_CAMERA_HPP
 #define KIT2D_SCENE_ORTHOGRAPHIC_CAMERA_HPP
 
-#include "../sprite/Vec2.hpp"
+#include "../sprite/Projection.hpp"
 
 namespace kit2d {
 
@@ -14,6 +14,7 @@ namespace kit2d {
         void rotate(float degrees);
         void update();
         void update(int screenWidth, int screenHeight);
+        Projection getProjection() const;
         Vec2 project(const Vec2& world) const;
         Vec2 unproject(const Vec2& screen) const;
         float getVisibleWidth() const;

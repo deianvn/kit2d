@@ -1,8 +1,9 @@
 #include "../../include/kit2d/sprite/SpriteBatch.hpp"
-#include "../../include/kit2d/core/Renderer.hpp"
+#include "../../include/kit2d/core/Graphics.hpp"
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace kit2d {
 
@@ -21,31 +22,39 @@ namespace kit2d {
     }
 
     void SpriteBatch::begin() {
-        begin(defaultRenderer);
+        begin(defaultGraphics);
     }
 
-    void SpriteBatch::begin(Renderer& renderer) {
+    void SpriteBatch::begin(Graphics& graphics) {
         if (isDrawing())
             throw std::logic_error { "Sprite batch has already begun" };
-        this->renderer = &renderer;
+        this->graphics = &graphics;
         renderCalls = 0;
         lastTexture = nullptr;
     }
 
-    void SpriteBatch::clearCamera() {
+    void SpriteBatch::setProjection(Projection projection) {
+        if (!projection)
+            throw std::invalid_argument { "Projection must be callable" };
         if (isDrawing())
             flush();
-        cameraProjection = {};
+        this->projection = std::move(projection);
     }
 
-    bool SpriteBatch::hasCamera() const {
-        return static_cast<bool>(cameraProjection);
+    void SpriteBatch::clearProjection() {
+        if (isDrawing())
+            flush();
+        projection = {};
+    }
+
+    bool SpriteBatch::hasProjection() const {
+        return static_cast<bool>(projection);
     }
 
     void SpriteBatch::end() {
         requireDrawing();
         flush();
-        renderer = nullptr;
+        graphics = nullptr;
         lastTexture = nullptr;
     }
 
@@ -54,7 +63,7 @@ namespace kit2d {
         if (vertices.empty())
             return;
         const auto spriteCount = vertices.size() / 4;
-        renderer->drawGeometry(
+        graphics->drawGeometry(
             lastTexture, vertices.data(), static_cast<int>(vertices.size()), indices.data(),
             static_cast<int>(spriteCount * 6),
             blendingEnabled ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE
@@ -65,7 +74,7 @@ namespace kit2d {
     }
 
     bool SpriteBatch::isDrawing() const {
-        return renderer != nullptr;
+        return graphics != nullptr;
     }
 
     void SpriteBatch::requireDrawing() const {
@@ -102,10 +111,11 @@ namespace kit2d {
             if (texture != lastTexture || vertices.size() == capacity * 4)
                 flush();
             lastTexture = texture;
-            if (cameraProjection) {
+            if (projection) {
                 for (std::size_t i = 0; i < 4; ++i) {
                     SDL_Vertex vertex = source[offset + i];
-                    vertex.position = cameraProjection(vertex.position);
+                    const Vec2 projected = projection({ vertex.position.x, vertex.position.y });
+                    vertex.position = { projected.x, projected.y };
                     vertices.push_back(vertex);
                 }
             } else {

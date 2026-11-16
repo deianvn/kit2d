@@ -116,7 +116,7 @@ namespace {
         const int py = static_cast<int>(first.getPosition().y + 10);
         const auto draw = [&] {
             fixture.clear();
-            batch.begin(fixture.renderer);
+            batch.begin(fixture.graphics);
             board.draw(batch);
             batch.end();
             return fixture.pixel(px, py);
@@ -140,7 +140,7 @@ namespace {
         armored.prepare(assets);
         const auto drawArmored = [&] {
             fixture.clear();
-            batch.begin(fixture.renderer);
+            batch.begin(fixture.graphics);
             armored.draw(batch);
             batch.end();
             return fixture.pixel(10, 10);
@@ -246,7 +246,7 @@ namespace {
         check(
             board.getState() == Board::State::Playing && board.getRemainingBricks() == 60 &&
                 board.getScore() == 0,
-            "A cleared level must be replayable without recreating the scene"
+            "A cleared level must be replayable without recreating the stage"
         );
     }
 

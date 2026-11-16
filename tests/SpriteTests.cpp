@@ -131,11 +131,11 @@ namespace {
         sprite.position.x = 1.0f;
         kit2d::Sprite still { red };
         kit2d::Sprite empty;
-        auto& renderer = fixture.renderer;
+        auto& graphics = fixture.graphics;
         kit2d::SpriteBatch batch;
 
         sprite.update(0.125f);
-        batch.begin(renderer);
+        batch.begin(graphics);
         batch.draw(sprite);
         batch.draw(sprite);
         batch.draw(still);
@@ -159,12 +159,12 @@ namespace {
         );
 
         fixture.clear();
-        batch.begin(renderer);
+        batch.begin(graphics);
         batch.end();
         check(sprite.getFrameIndex() == 1, "Empty passes must not update previously drawn sprites");
         check(fixture.pixel(1, 0).g == 0, "Empty passes must not redraw previous geometry");
         sprite.update(0.125f);
-        batch.begin(renderer);
+        batch.begin(graphics);
         batch.draw(sprite);
         batch.end();
         check(
@@ -174,7 +174,7 @@ namespace {
 
         sprite.loop = false;
         sprite.update(10.0f);
-        batch.begin(renderer);
+        batch.begin(graphics);
         batch.draw(sprite);
         batch.end();
         check(
