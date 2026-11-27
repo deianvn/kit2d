@@ -1,22 +1,29 @@
 #ifndef KIT2D_CORE_TEXTURE_VIEW_HPP
 #define KIT2D_CORE_TEXTURE_VIEW_HPP
 
-#include "SDL2.hpp"
+#include "Rect.hpp"
 #include "Texture.hpp"
 
 namespace kit2d {
 
     class TextureView {
     public:
-        TextureView();
+        TextureView() = default;
         TextureView(const Texture& texture);
-        TextureView(const Texture& texture, const Rect textureRect);
+        TextureView(const Texture& texture, Rect textureRect);
         void setTexture(const Texture& texture);
-        void setTexture(const Texture& texture, const Rect textureRect);
+        void setTexture(const Texture& texture, Rect textureRect);
         void setTextureRect(const Rect& textureRect);
+        const Rect& getTextureRect() const;
+        Point getTextureSize() const;
+        bool hasTexture() const;
 
-        SDL_Texture* sdlTexture { nullptr };
-        SDL_Rect sdlTextureRect {};
+    private:
+        friend class Graphics;
+        friend class SpriteBatch;
+
+        const platform::TextureResource* resource { nullptr };
+        Rect rect;
     };
 
 }

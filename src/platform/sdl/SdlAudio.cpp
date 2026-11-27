@@ -1,5 +1,6 @@
-#include "../../include/kit2d/core/Audio.hpp"
-#include "../../include/kit2d/core/SDL2.hpp"
+#include "kit2d/core/Audio.hpp"
+
+#include <SDL.h>
 
 #include <algorithm>
 #include <cmath>

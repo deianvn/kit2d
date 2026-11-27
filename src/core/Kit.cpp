@@ -1,8 +1,7 @@
 #include "../../include/kit2d/core/Kit.hpp"
-#include "../../include/kit2d/core/Err.hpp"
-#include "../../include/kit2d/core/SDL2.hpp"
+#include "kit2d/platform/Backend.hpp"
 
-#include <iostream>
+#include <stdexcept>
 
 namespace kit2d {
 
@@ -12,8 +11,7 @@ namespace kit2d {
         if (Kit::DEFAULT != nullptr) {
             throw std::runtime_error { "Single instance is allowed" };
         }
-        if (SDL_Init(flags) != 0)
-            throw Err {};
+        platform::initialize(flags);
         Kit::DEFAULT = this;
     }
 
@@ -27,15 +25,15 @@ namespace kit2d {
 
     void Kit::quit() {
         Kit::DEFAULT = nullptr;
-        SDL_Quit();
+        platform::shutdown();
     }
 
     void Kit::delay(int milliseconds) {
-        SDL_Delay(milliseconds);
+        platform::delay(milliseconds);
     }
 
     int Kit::countDisplays() {
-        return SDL_GetNumVideoDisplays();
+        return platform::countDisplays();
     }
 
     void Kit::useDisplay(int index) {
@@ -43,19 +41,12 @@ namespace kit2d {
     }
 
     const Point Kit::getDisplaySize(int index) {
-        SDL_Rect rect;
-        if (SDL_GetDisplayBounds(index, &rect) != 0) {
-            throw Err {};
-        }
-        return Point { rect.w, rect.h };
+        const auto bounds = platform::getDisplayBounds(index);
+        return Point { bounds.width, bounds.height };
     }
 
     const Rect Kit::getDisplayBounds(int displayIndex) {
-        SDL_Rect rect;
-        if (SDL_GetDisplayBounds(displayIndex, &rect) != 0) {
-            throw Err {};
-        }
-        return Rect { rect.x, rect.y, rect.w, rect.h };
+        return platform::getDisplayBounds(displayIndex);
     }
 
 }

@@ -34,8 +34,8 @@ namespace kit2d {
     private:
         void requireDrawing() const;
         void append(
-            SDL_Texture* texture,
-            const SDL_Vertex* vertices,
+            const TextureView& texture,
+            const Vertex* vertices,
             std::size_t count
         );
 
@@ -43,8 +43,8 @@ namespace kit2d {
         Graphics defaultGraphics;
         Graphics* graphics { nullptr };
         Projection projection;
-        SDL_Texture* lastTexture { nullptr };
-        std::vector<SDL_Vertex> vertices;
+        TextureView lastTexture;
+        std::vector<Vertex> vertices;
         std::vector<int> indices;
         bool blendingEnabled { true };
     };

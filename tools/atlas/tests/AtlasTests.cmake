@@ -1,0 +1,77 @@
+cmake_minimum_required(VERSION 3.19)
+
+string(RANDOM LENGTH 12 nonce)
+set(root "${WORK}/atlas-test-${nonce}")
+file(MAKE_DIRECTORY "${root}/sprites/icons")
+file(WRITE "${root}/sprites/notes.txt" "This file is ignored by the atlas tool.")
+
+function(run_ok)
+    execute_process(COMMAND ${ARGV} RESULT_VARIABLE result ERROR_VARIABLE error)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "${ARGV} failed: ${error}")
+    endif()
+endfunction()
+
+run_ok("${HELPER}" write "${root}")
+run_ok("${ATLAS}" size=8:7 "output=${root}/packed" "${root}/sprites/" "${root}/glow.PNG")
+
+file(READ "${root}/packed/atlas.json" manifest)
+string(JSON version GET "${manifest}" version)
+string(JSON pages LENGTH "${manifest}" pages)
+string(JSON regions LENGTH "${manifest}" regions)
+if(NOT version EQUAL 1 OR NOT pages EQUAL 2 OR NOT regions EQUAL 4)
+    message(FATAL_ERROR "Wrong manifest version, page count, or region count: ${manifest}")
+endif()
+
+function(check_region index expected_name expected_frame width height)
+    string(JSON region GET "${manifest}" regions ${index})
+    string(JSON frame_type TYPE "${region}" frame)
+    foreach(key name frame page x y width height)
+        string(JSON r_${key} GET "${region}" ${key})
+    endforeach()
+    if(NOT r_name STREQUAL expected_name OR NOT r_width EQUAL width OR
+        NOT r_height EQUAL height)
+        message(FATAL_ERROR "Unexpected region name or dimensions: ${region}")
+    endif()
+    if(expected_frame STREQUAL "static")
+        if(NOT frame_type STREQUAL "NULL")
+            message(FATAL_ERROR "Static sprite must have a null frame: ${region}")
+        endif()
+    elseif(NOT frame_type STREQUAL "NUMBER" OR NOT r_frame EQUAL expected_frame)
+        message(FATAL_ERROR "Unexpected animation frame: ${region}")
+    endif()
+    string(JSON image GET "${manifest}" pages ${r_page} image)
+    string(JSON page_width GET "${manifest}" pages ${r_page} width)
+    string(JSON page_height GET "${manifest}" pages ${r_page} height)
+    if(NOT page_width EQUAL 8 OR NOT page_height EQUAL 7)
+        message(FATAL_ERROR "Wrong dimensions for ${image}")
+    endif()
+    run_ok("${HELPER}" check "${root}/packed/${image}" 8 7
+        ${r_x} ${r_y} ${r_width} ${r_height} ${ARGN})
+endfunction()
+
+check_region(0 "glow" static 2 2 70 230 40 255)
+check_region(1 "hero_run" 2 5 5 190 70 30 128)
+check_region(2 "hero_run" 10 5 5 10 170 220 255)
+check_region(3 "icons/status light" static 3 3 50 10 90 255)
+
+string(JSON first_page GET "${manifest}" regions 1 page)
+string(JSON second_page GET "${manifest}" regions 2 page)
+if(first_page EQUAL second_page)
+    message(FATAL_ERROR "Two 5x5 sprites cannot share an 8x7 page")
+endif()
+
+execute_process(COMMAND "${ATLAS}" size=4:4 "output=${root}/too-small" "${root}/sprites"
+    RESULT_VARIABLE rejected ERROR_VARIABLE error)
+if(rejected EQUAL 0 OR EXISTS "${root}/too-small" OR NOT error MATCHES "does not fit")
+    message(FATAL_ERROR "Expected an oversized image to fail before creating output: ${error}")
+endif()
+
+execute_process(COMMAND "${ATLAS}" size=8:7 "output=${root}/packed" "${root}/glow.PNG"
+    RESULT_VARIABLE rejected ERROR_VARIABLE error)
+file(READ "${root}/packed/atlas.json" after)
+if(rejected EQUAL 0 OR NOT after STREQUAL manifest OR NOT error MATCHES "already exists")
+    message(FATAL_ERROR "Expected existing output to be preserved: ${error}")
+endif()
+
+file(REMOVE_RECURSE "${root}")

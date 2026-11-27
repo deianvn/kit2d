@@ -13,8 +13,8 @@ namespace {
 
     void testAnimation() {
         std::vector<kit2d::TextureView> frames(3);
-        frames[1].sdlTextureRect.x = 1;
-        frames[2].sdlTextureRect.x = 2;
+        frames[1].setTextureRect({ 1, 0, 0, 0 });
+        frames[2].setTextureRect({ 2, 0, 0, 0 });
 
         kit2d::Sprite empty;
         empty.update(1.0f);
@@ -90,7 +90,7 @@ namespace {
         sprite.update(10.0f);
         check(
             sprite.getFrameIndex() == 0 && sprite.getTextureViews().size() == 1 &&
-                sprite.getTextureViews()[0].sdlTextureRect.x == 2,
+                sprite.getTextureViews()[0].getTextureRect().x == 2,
             "Setting a single view must replace the animation with a static sprite"
         );
         sprite.setTextureViews({});
@@ -145,7 +145,7 @@ namespace {
         std::array<Uint8, 8> pixels {};
         check(
             SDL_RenderReadPixels(
-                fixture.sdlRenderer.get(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
+                fixture.device->nativeRenderer(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
             ) == 0,
             SDL_GetError()
         );
@@ -179,7 +179,7 @@ namespace {
         batch.end();
         check(
             SDL_RenderReadPixels(
-                fixture.sdlRenderer.get(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
+                fixture.device->nativeRenderer(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
             ) == 0,
             SDL_GetError()
         );

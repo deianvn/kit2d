@@ -56,7 +56,11 @@ namespace kit2d {
     }
 
     void AssetManager::processAsync() {
+#if KIT2D_ASYNC_ASSETS
         asyncFuture = std::async(std::launch::async, [this]() { this->process(); });
+#else
+        process();
+#endif
     }
 
     bool AssetManager::ready() {

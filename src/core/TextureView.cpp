@@ -1,50 +1,40 @@
-#include "../../include/kit2d/core/TextureView.hpp"
+#include "kit2d/core/TextureView.hpp"
+#include "kit2d/platform/Backend.hpp"
 
 namespace kit2d {
 
-    TextureView::TextureView() {
+    TextureView::TextureView(const Texture& texture) {
+        setTexture(texture);
     }
 
-    TextureView::TextureView(const Texture& texture) : sdlTexture(texture.sdlTexture) {
-
-        Point size = texture.getSize();
-        sdlTextureRect.x = 0;
-        sdlTextureRect.y = 0;
-        sdlTextureRect.w = size.x;
-        sdlTextureRect.h = size.y;
-    }
-
-    TextureView::TextureView(const Texture& texture, Rect textureRect)
-        : sdlTexture(texture.sdlTexture) {
-
-        sdlTextureRect.x = textureRect.x;
-        sdlTextureRect.y = textureRect.y;
-        sdlTextureRect.w = textureRect.width;
-        sdlTextureRect.h = textureRect.height;
+    TextureView::TextureView(const Texture& texture, Rect textureRect) {
+        setTexture(texture, textureRect);
     }
 
     void TextureView::setTexture(const Texture& texture) {
-        sdlTexture = texture.sdlTexture;
-        Point size = texture.getSize();
-        sdlTextureRect.x = 0;
-        sdlTextureRect.y = 0;
-        sdlTextureRect.w = size.x;
-        sdlTextureRect.h = size.y;
+        const auto& size = texture.getSize();
+        setTexture(texture, { 0, 0, size.x, size.y });
     }
 
-    void TextureView::setTexture(const Texture& texture, const Rect textureRect) {
-        sdlTexture = texture.sdlTexture;
-        sdlTextureRect.x = textureRect.x;
-        sdlTextureRect.y = textureRect.y;
-        sdlTextureRect.w = textureRect.width;
-        sdlTextureRect.h = textureRect.height;
+    void TextureView::setTexture(const Texture& texture, Rect textureRect) {
+        resource = texture.getResource();
+        rect = textureRect;
     }
 
     void TextureView::setTextureRect(const Rect& textureRect) {
-        sdlTextureRect.x = textureRect.x;
-        sdlTextureRect.y = textureRect.y;
-        sdlTextureRect.w = textureRect.width;
-        sdlTextureRect.h = textureRect.height;
+        rect = textureRect;
+    }
+
+    const Rect& TextureView::getTextureRect() const {
+        return rect;
+    }
+
+    Point TextureView::getTextureSize() const {
+        return resource ? resource->size : Point {};
+    }
+
+    bool TextureView::hasTexture() const {
+        return resource != nullptr;
     }
 
 }

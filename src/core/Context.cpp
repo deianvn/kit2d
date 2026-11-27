@@ -1,10 +1,15 @@
 #include "Context.hpp"
 
+#include <stdexcept>
+
 namespace kit2d {
 
-    Context::~Context() {
-    }
+    platform::RenderDevice* Context::handle { nullptr };
 
-    SDL_Renderer* Context::handle { nullptr };
+    platform::RenderDevice& Context::renderer() {
+        if (!handle)
+            throw std::logic_error { "An active graphics context is required" };
+        return *handle;
+    }
 
 }

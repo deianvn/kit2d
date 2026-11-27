@@ -63,15 +63,15 @@ namespace kit2d {
     float Sprite::getWidth() const {
         if (customSize)
             return size.x;
-        return textureViews.empty() ? 0.0f
-                                    : static_cast<float>(textureViews[frameIndex].sdlTextureRect.w);
+        return textureViews.empty() ? 0.0f :
+            static_cast<float>(textureViews[frameIndex].getTextureRect().width);
     }
 
     float Sprite::getHeight() const {
         if (customSize)
             return size.y;
-        return textureViews.empty() ? 0.0f
-                                    : static_cast<float>(textureViews[frameIndex].sdlTextureRect.h);
+        return textureViews.empty() ? 0.0f :
+            static_cast<float>(textureViews[frameIndex].getTextureRect().height);
     }
 
     void Sprite::setOrigin(float x, float y) {
@@ -112,7 +112,7 @@ namespace kit2d {
         }
     }
 
-    const SDL_Color& Sprite::getColor() const {
+    const Color& Sprite::getColor() const {
         return color;
     }
 

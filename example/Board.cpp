@@ -9,10 +9,10 @@
 
 namespace {
 
-    constexpr SDL_Color cyan { 98, 229, 244, 255 };
-    constexpr SDL_Color white { 229, 240, 255, 255 };
-    constexpr SDL_Color muted { 112, 137, 167, 255 };
-    constexpr SDL_Color orange { 255, 183, 99, 255 };
+    constexpr kit2d::Color cyan { 98, 229, 244, 255 };
+    constexpr kit2d::Color white { 229, 240, 255, 255 };
+    constexpr kit2d::Color muted { 112, 137, 167, 255 };
+    constexpr kit2d::Color orange { 255, 183, 99, 255 };
 
     constexpr std::array<std::array<unsigned char, 5>, 36> glyphs { { { 2, 5, 7, 5, 5 },
         { 6, 5, 6, 5, 6 }, { 3, 4, 4, 4, 3 }, { 6, 5, 5, 5, 6 }, { 7, 4, 6, 4, 7 },
@@ -28,12 +28,12 @@ namespace {
     kit2d::Texture makeBrickTexture(
         int width,
         int height,
-        SDL_Color color,
+        kit2d::Color color,
         bool bright
     ) {
         const float strength = bright ? 1.0f : 0.55f;
-        const auto channel = [strength](Uint8 value) {
-            return static_cast<Uint8>(value * strength);
+        const auto channel = [strength](std::uint8_t value) {
+            return static_cast<std::uint8_t>(value * strength);
         };
         auto texture = kit2d::Texture::createSolid(
             width, height, channel(color.r), channel(color.g), channel(color.b)
@@ -75,7 +75,7 @@ namespace {
                 const float dx = x - 5.5f, dy = y - 5.5f;
                 if (dx * dx + dy * dy > 36.0f)
                     continue;
-                const Uint8 shade = x + y < 11 ? 255 : 170;
+                const std::uint8_t shade = x + y < 11 ? 255 : 170;
                 graphics.setColor(shade, 240, 255, 255);
                 graphics.drawPoint(x, y);
             }
@@ -163,7 +163,7 @@ void Board::load(const char* path) {
 void Board::prepare(kit2d::AssetManager& assetManager) {
     if (bricks.empty())
         throw std::logic_error { "Load a level before preparing the board" };
-    constexpr std::array<SDL_Color, 7> colors { { { 175, 199, 222, 255 }, { 255, 173, 86, 255 },
+    constexpr std::array<kit2d::Color, 7> colors { { { 175, 199, 222, 255 }, { 255, 173, 86, 255 },
         { 255, 105, 121, 255 }, { 112, 229, 164, 255 }, { 89, 205, 244, 255 },
         { 184, 141, 245, 255 }, { 255, 115, 202, 255 } } };
     const std::string types = std::string { Brick::types } + 'D';
@@ -368,7 +368,7 @@ void Board::drawRect(
     float y,
     float width,
     float height,
-    SDL_Color color
+    kit2d::Color color
 ) {
     kit2d::Sprite rectangle { pixel };
     rectangle.setPosition(x, y);
@@ -385,7 +385,7 @@ void Board::drawText(
     float x,
     float y,
     float scale,
-    SDL_Color color
+    kit2d::Color color
 ) {
     for (char character : text) {
         const int index = character >= 'A' && character <= 'Z' ? character - 'A'
@@ -408,7 +408,7 @@ void Board::drawCenteredText(
     const std::string& text,
     float y,
     float scale,
-    SDL_Color color
+    kit2d::Color color
 ) {
     drawText(
         batch, text, x + (width - (text.size() * 4.0f - 1.0f) * scale) / 2.0f, y, scale, color
@@ -416,13 +416,13 @@ void Board::drawCenteredText(
 }
 
 void Board::draw(kit2d::SpriteBatch& batch) {
-    drawRect(batch, x, y, width, height, SDL_Color { 10, 16, 29, 255 });
+    drawRect(batch, x, y, width, height, kit2d::Color { 10, 16, 29, 255 });
     drawRect(
-        batch, left(), top(), right() - left(), bottom() - top(), SDL_Color { 15, 25, 43, 255 }
+        batch, left(), top(), right() - left(), bottom() - top(), kit2d::Color { 15, 25, 43, 255 }
     );
     for (float row = top() + 16; row < bottom(); row += 24) {
         for (float col = left() + 16; col < right(); col += 24)
-            drawRect(batch, col, row, 1, 1, SDL_Color { 39, 57, 78, 255 });
+            drawRect(batch, col, row, 1, 1, kit2d::Color { 39, 57, 78, 255 });
     }
     drawRect(batch, left() - 8, top() - 8, 6, bottom() - top() + 8, muted);
     drawRect(batch, right() + 2, top() - 8, 6, bottom() - top() + 8, muted);
@@ -432,7 +432,7 @@ void Board::draw(kit2d::SpriteBatch& batch) {
         if (!brick.isDestroyed()) {
             drawRect(
                 batch, brick.getPosition().x + 2, brick.getPosition().y + 3, brick.getWidth(),
-                brick.getHeight(), SDL_Color { 4, 9, 19, 255 }
+                brick.getHeight(), kit2d::Color { 4, 9, 19, 255 }
             );
         }
     }
@@ -442,7 +442,7 @@ void Board::draw(kit2d::SpriteBatch& batch) {
     }
     drawRect(
         batch, paddle.getPosition().x + 2, paddle.getPosition().y + 4, paddleWidth, paddleHeight,
-        SDL_Color { 4, 9, 19, 255 }
+        kit2d::Color { 4, 9, 19, 255 }
     );
     paddle.draw(batch);
     ball.draw(batch);
@@ -462,7 +462,7 @@ void Board::draw(kit2d::SpriteBatch& batch) {
         const float panelY = y + height / 2.0f + 6;
         drawRect(
             batch, left() + 12, panelY - 22, right() - left() - 24, 112,
-            SDL_Color { 5, 11, 23, 235 }
+            kit2d::Color { 5, 11, 23, 235 }
         );
         drawRect(batch, left() + 12, panelY - 22, right() - left() - 24, 2, cyan);
         const char* heading = state == State::Ready ? "READY PLAYER"

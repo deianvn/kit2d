@@ -1,19 +1,24 @@
 #ifndef KIT2D_CORE_TEXTURE_HPP
 #define KIT2D_CORE_TEXTURE_HPP
 
-#include "SDL2.hpp"
+#include <cstdint>
+#include <memory>
+
 #include "Point.hpp"
-#include "Rect.hpp"
 
 namespace kit2d {
+
+    namespace platform {
+        class TextureResource;
+    }
 
     class Texture {
     public:
         Texture();
         Texture(const Texture&) = delete;
         Texture& operator=(const Texture&) = delete;
-        Texture(Texture&& texture);
-        Texture& operator=(Texture&& other);
+        Texture(Texture&& texture) noexcept;
+        Texture& operator=(Texture&& other) noexcept;
         ~Texture();
         void loadFromFile(const char* path);
         const Point& getSize() const;
@@ -28,10 +33,10 @@ namespace kit2d {
             uint8_t a = 255
         );
 
-        SDL_Texture* sdlTexture { nullptr };
+        const platform::TextureResource* getResource() const;
 
     private:
-        Point size {};
+        std::unique_ptr<platform::TextureResource> resource;
     };
 
 }

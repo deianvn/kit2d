@@ -167,6 +167,10 @@ namespace kit2d {
 
     class Window;
 
+    namespace platform {
+        class InputWriter;
+    }
+
     class Input {
     public:
         static constexpr std::size_t maxTouches { 10 };
@@ -181,6 +185,7 @@ namespace kit2d {
 
     private:
         friend class Window;
+        friend class platform::InputWriter;
 
         void beginFrame();
         void reset();

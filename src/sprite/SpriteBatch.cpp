@@ -30,7 +30,7 @@ namespace kit2d {
             throw std::logic_error { "Sprite batch has already begun" };
         this->graphics = &graphics;
         renderCalls = 0;
-        lastTexture = nullptr;
+        lastTexture = {};
     }
 
     void SpriteBatch::setProjection(Projection projection) {
@@ -55,7 +55,7 @@ namespace kit2d {
         requireDrawing();
         flush();
         graphics = nullptr;
-        lastTexture = nullptr;
+        lastTexture = {};
     }
 
     void SpriteBatch::flush() {
@@ -66,7 +66,7 @@ namespace kit2d {
         graphics->drawGeometry(
             lastTexture, vertices.data(), static_cast<int>(vertices.size()), indices.data(),
             static_cast<int>(spriteCount * 6),
-            blendingEnabled ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE
+            blendingEnabled ? BlendMode::Alpha : BlendMode::Opaque
         );
         ++renderCalls;
         maxSpritesInBatch = std::max(maxSpritesInBatch, static_cast<int>(spriteCount));
@@ -103,19 +103,20 @@ namespace kit2d {
     }
 
     void SpriteBatch::append(
-        SDL_Texture* texture,
-        const SDL_Vertex* source,
+        const TextureView& texture,
+        const Vertex* source,
         std::size_t count
     ) {
         for (std::size_t offset = 0; offset < count; offset += 4) {
-            if (texture != lastTexture || vertices.size() == capacity * 4)
+            if (texture.resource != lastTexture.resource || vertices.size() == capacity * 4)
                 flush();
             lastTexture = texture;
             if (projection) {
                 for (std::size_t i = 0; i < 4; ++i) {
-                    SDL_Vertex vertex = source[offset + i];
-                    const Vec2 projected = projection({ vertex.position.x, vertex.position.y });
-                    vertex.position = { projected.x, projected.y };
+                    Vertex vertex = source[offset + i];
+                    const Vec2 projected = projection({ vertex.x, vertex.y });
+                    vertex.x = projected.x;
+                    vertex.y = projected.y;
                     vertices.push_back(vertex);
                 }
             } else {
@@ -126,11 +127,11 @@ namespace kit2d {
 
     void SpriteBatch::draw(Sprite& sprite) {
         requireDrawing();
-        if (sprite.textureViews.empty() || !sprite.textureViews[sprite.frameIndex].sdlTexture)
+        if (sprite.textureViews.empty() || !sprite.textureViews[sprite.frameIndex].hasTexture())
             return;
         sprite.updateVertices();
         append(
-            sprite.textureViews[sprite.frameIndex].sdlTexture, sprite.vertices.data(),
+            sprite.textureViews[sprite.frameIndex], sprite.vertices.data(),
             sprite.vertices.size()
         );
     }

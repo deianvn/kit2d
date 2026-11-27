@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "../core/RenderTypes.hpp"
 #include "../core/TextureView.hpp"
 #include "Vec2.hpp"
 
@@ -44,7 +45,7 @@ namespace kit2d {
             float b,
             float a = 1.0f
         );
-        const SDL_Color& getColor() const;
+        const Color& getColor() const;
         void restart();
         void update(float deltaTime);
 
@@ -63,11 +64,11 @@ namespace kit2d {
         Vec2 origin;
         Vec2 scale { 1.0f, 1.0f };
         float rotation { 0.0f };
-        SDL_Color color { 255, 255, 255, 255 };
+        Color color { 255, 255, 255, 255 };
         bool customSize { false };
         bool verticesDirty { true };
         Vec2 cachedPosition;
-        std::array<SDL_Vertex, 4> vertices {};
+        std::array<Vertex, 4> vertices {};
     };
 
 }

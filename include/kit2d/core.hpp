@@ -12,6 +12,7 @@
 #include "core/Window.hpp"
 #include "core/Texture.hpp"
 #include "core/TextureView.hpp"
+#include "core/RenderTypes.hpp"
 #include "core/Graphics.hpp"
 #include "core/Atlas.hpp"
 #include "core/AssetManager.hpp"

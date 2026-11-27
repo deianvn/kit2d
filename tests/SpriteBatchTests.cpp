@@ -253,12 +253,13 @@ namespace {
     void testTintAndBlending(test::RenderFixture& fixture) {
         fixture.clear(0, 0, 255);
         auto white = kit2d::Texture::createSolid(1, 1, 255, 255, 255);
-        if (SDL_SetTextureBlendMode(white.sdlTexture, SDL_BLENDMODE_ADD) != 0)
-            throw kit2d::Err {};
-        if (SDL_SetTextureColorMod(white.sdlTexture, 1, 1, 1) != 0)
-            throw kit2d::Err {};
-        if (SDL_SetTextureAlphaMod(white.sdlTexture, 1) != 0)
-            throw kit2d::Err {};
+        auto* nativeTexture = fixture.device->nativeTexture(*white.getResource());
+        if (SDL_SetTextureBlendMode(nativeTexture, SDL_BLENDMODE_ADD) != 0)
+            throw kit2d::Err { SDL_GetError() };
+        if (SDL_SetTextureColorMod(nativeTexture, 1, 1, 1) != 0)
+            throw kit2d::Err { SDL_GetError() };
+        if (SDL_SetTextureAlphaMod(nativeTexture, 1) != 0)
+            throw kit2d::Err { SDL_GetError() };
 
         auto transparentRed = makeSprite(white, 0.0f, 0.0f);
         transparentRed.setColor(1.0f, 0.0f, 0.0f, 0.5f);
@@ -294,16 +295,22 @@ namespace {
         checkColor(
             fixture.pixel(3, 0), { 0, 0, 255, 255 }, "Sprites must retain their own tint");
         SDL_BlendMode mode;
-        if (SDL_GetTextureBlendMode(white.sdlTexture, &mode) != 0)
-            throw kit2d::Err {};
+        if (SDL_GetTextureBlendMode(nativeTexture, &mode) != 0)
+            throw kit2d::Err { SDL_GetError() };
         check(
             mode == SDL_BLENDMODE_ADD, "Geometry submissions must restore the texture blend mode"
         );
         checkThrows<kit2d::Err>([&] {
-            fixture.graphics.drawGeometry(white.sdlTexture, nullptr, 4, nullptr, 6);
+            const kit2d::Vertex vertices[3] {
+                { 0.0f, 0.0f, { 255, 255, 255, 255 }, 0.0f, 0.0f },
+                { 1.0f, 0.0f, { 255, 255, 255, 255 }, 1.0f, 0.0f },
+                { 0.0f, 1.0f, { 255, 255, 255, 255 }, 0.0f, 1.0f }
+            };
+            const int indices[] { 0, 1, 3 };
+            fixture.graphics.drawGeometry(white, vertices, 3, indices, 3);
         });
-        if (SDL_GetTextureBlendMode(white.sdlTexture, &mode) != 0)
-            throw kit2d::Err {};
+        if (SDL_GetTextureBlendMode(nativeTexture, &mode) != 0)
+            throw kit2d::Err { SDL_GetError() };
         check(
             mode == SDL_BLENDMODE_ADD, "Failed geometry draws must also restore texture blend state"
         );

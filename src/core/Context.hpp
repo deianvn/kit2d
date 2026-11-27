@@ -1,15 +1,16 @@
 #ifndef KIT2D_CORE_CONTEXT_HPP
 #define KIT2D_CORE_CONTEXT_HPP
 
-#include "../../include/kit2d/core/SDL2.hpp"
-
 namespace kit2d {
+
+    namespace platform {
+        class RenderDevice;
+    }
 
     class Context {
     public:
-        Context();
-        virtual ~Context();
-        static SDL_Renderer* handle;
+        static platform::RenderDevice& renderer();
+        static platform::RenderDevice* handle;
     };
 
 }

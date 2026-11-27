@@ -1,7 +1,7 @@
 #ifndef KIT2D_CORE_GRAPHICS_HPP
 #define KIT2D_CORE_GRAPHICS_HPP
 
-#include "SDL2.hpp"
+#include "RenderTypes.hpp"
 #include "Rect.hpp"
 #include "Texture.hpp"
 #include "TextureView.hpp"
@@ -33,12 +33,12 @@ namespace kit2d {
             int y
         );
         void drawGeometry(
-            SDL_Texture* texture,
-            const SDL_Vertex* vertices,
+            const TextureView& texture,
+            const Vertex* vertices,
             int vertexCount,
             const int* indices,
             int indexCount,
-            SDL_BlendMode blendMode = SDL_BLENDMODE_BLEND
+            BlendMode blendMode = BlendMode::Alpha
         );
         void drawPoint(int x, int y);
         void drawLine(
@@ -50,9 +50,6 @@ namespace kit2d {
         void drawRect(const Rect& rect);
         void fillRect(const Rect& rect);
         void present();
-
-    private:
-        SDL_Rect destRect {};
     };
 
 }

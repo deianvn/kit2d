@@ -4,9 +4,16 @@
 #include <map>
 #include <queue>
 #include <string>
-#include <atomic>
 #include <functional>
+
+#ifndef KIT2D_ASYNC_ASSETS
+#define KIT2D_ASYNC_ASSETS 1
+#endif
+
+#if KIT2D_ASYNC_ASSETS
+#include <atomic>
 #include <future>
+#endif
 
 #include "Window.hpp"
 #include "Texture.hpp"
@@ -42,9 +49,13 @@ namespace kit2d {
         TextureMap textureMap;
         AtlasMap atlasMap;
         std::map<std::string, Sound> soundMap;
-        std::atomic<bool> processing { false };
         std::queue<std::function<void()>> processes {};
+#if KIT2D_ASYNC_ASSETS
+        std::atomic<bool> processing { false };
         std::future<void> asyncFuture;
+#else
+        bool processing { false };
+#endif
     };
 
 }

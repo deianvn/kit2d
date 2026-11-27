@@ -3,7 +3,7 @@
 ## SpriteBatch
 
 `SpriteBatch` buffers configured `Sprite` objects and submits their textured
-quads through SDL's geometry API. Consecutive sprites using the same
+quads through the active graphics device. Consecutive sprites using the same
 texture, including different atlas regions, share one submission. Texture
 changes, a full buffer, blend-state changes, `flush()`, and `end()` submit
 pending geometry. Draw order is preserved; textures are not sorted. A batch
@@ -49,7 +49,7 @@ sprite uses them.
 
 A sprite owns its position, size, origin, scale, rotation, and tint. Configure
 those properties before passing it to the batch. Negative scale mirrors a sprite.
-Coordinates retain SDL's **top-left origin with Y increasing downward**; positive
+Coordinates use a **top-left origin with Y increasing downward**. Positive
 rotation is clockwise. Sprite dimensions must be non-negative.
 
 ### Orthographic camera
@@ -314,6 +314,75 @@ locally; no external artwork or font packages are needed.
 
 The level layout is `example/assets/level.txt`: `S` is armor; `O`, `R`, `G`, `C`,
 and `V` are single-hit colored bricks; spaces and `0` are empty cells.
+
+## Atlas CLI
+
+`atlas` packs sprite images into fixed-size PNG texture pages. It uses SDL2 and
+SDL2_image and can build separately from the Kit2D libraries.
+
+```sh
+cmake -S . -B build
+cmake --build build --target atlas
+./build/atlas size=1024:512 output=build/hero-atlas assets/sprites/
+./build/atlas size=256:256 output=build/ui-atlas assets/cursor.png assets/button.png
+```
+
+To build only the tool in a separate build directory, use
+`cmake -S tools/atlas -B build-atlas` and `cmake --build build-atlas`.
+
+You can mix folders and individual files. Folders are scanned recursively for PNG,
+JPEG, and BMP images. Choose a new output directory outside the source folders.
+The default is `atlas-output`. Each page has the requested size, with transparency
+in unused areas. Packing preserves image dimensions and orientation. An image
+larger than a page is reported as an error.
+
+Output consists of `atlas-0.png`, further numbered PNGs as needed, and `atlas.json`.
+The manifest stores page file names and dimensions plus a rectangle for each
+sprite. `page` is a zero-based index into `pages`, and `x` and `y` are pixels
+from the top-left corner. For example:
+
+```json
+{
+  "version": 1,
+  "pages": [{"image": "atlas-0.png", "width": 256, "height": 256}],
+  "regions": [
+    {"name": "player/run", "frame": 2, "page": 0, "x": 0, "y": 0, "width": 32, "height": 32}
+  ]
+}
+```
+
+This entry could come from `player/run_002.png` inside an input folder. The last
+numeric suffix supplies the frame number. Frames of a sprite are sorted numerically
+and may have gaps. Unnumbered sprites use `"frame": null`. Folder inputs retain
+subdirectory names in sprite IDs, and explicit files use their base names.
+Conflicting names or frame numbers are reported as errors.
+
+## Platform backends
+
+Game code uses Kit2D's `Window`, `Input`, `Graphics`, and `Texture` APIs.
+The default `sdl` backend translates those operations to SDL2. A backend
+implements `kit2d/platform/Backend.hpp` to provide timing, display setup,
+input events, texture resources, and rendering. On a console the display can
+represent the framebuffer. Backend implementations use Kit2D's colors,
+vertices, texture coordinates, and input button names.
+
+To run the alternate backend test on the host:
+
+```sh
+cmake -S . -B build/external -DKIT2D_BACKEND=external -DKIT2D_BUILD_ATLAS=OFF
+cmake --build build/external
+ctest --test-dir build/external --output-on-failure
+```
+
+For a game port, configure `KIT2D_BACKEND=external` with the target's toolchain
+and `BUILD_TESTING=OFF`. Link the game and its backend implementation with
+`kit2d-scene`. The SDL backend supplies desktop audio playback. Ports that play
+audio need their own `Audio` implementation. Build `atlas` separately on the host
+for asset preparation.
+
+`KIT2D_ASYNC_ASSETS=OFF` removes the threaded asset loader dependency.
+It is the default for external backends. In that configuration,
+`AssetManager::processAsync()` processes the queue synchronously.
 
 ## Building
 

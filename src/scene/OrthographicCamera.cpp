@@ -1,6 +1,5 @@
 #include "../../include/kit2d/scene/OrthographicCamera.hpp"
-#include "../../include/kit2d/core/Err.hpp"
-#include "../core/Context.hpp"
+#include "kit2d/core/Graphics.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -41,14 +40,8 @@ namespace kit2d {
     }
 
     void OrthographicCamera::update() {
-        if (!Context::handle) {
-            throw std::logic_error { "Camera update requires an active graphics context" };
-        }
-        int screenWidth = 0;
-        int screenHeight = 0;
-        if (SDL_GetRendererOutputSize(Context::handle, &screenWidth, &screenHeight) != 0)
-            throw Err {};
-        update(screenWidth, screenHeight);
+        const auto size = Graphics {}.getOutputSize();
+        update(size.x, size.y);
     }
 
     void OrthographicCamera::update(int screenWidth, int screenHeight) {

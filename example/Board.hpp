@@ -79,7 +79,7 @@ private:
         float y,
         float width,
         float height,
-        SDL_Color color
+        kit2d::Color color
     );
     void drawText(
         kit2d::SpriteBatch& batch,
@@ -87,14 +87,14 @@ private:
         float x,
         float y,
         float scale,
-        SDL_Color color
+        kit2d::Color color
     );
     void drawCenteredText(
         kit2d::SpriteBatch& batch,
         const std::string& text,
         float y,
         float scale,
-        SDL_Color color
+        kit2d::Color color
     );
 
     int x, y, width, height;

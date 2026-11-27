@@ -1,19 +1,18 @@
 #ifndef KIT2D_CORE_WINDOW_HPP
 #define KIT2D_CORE_WINDOW_HPP
 
-#include <array>
 #include <cstdint>
-#include <functional>
+#include <memory>
 
-#include "SDL2.hpp"
 #include "types.hpp"
 #include "Input.hpp"
-#include "Graphics.hpp"
-#include "Texture.hpp"
-#include "Flags.hpp"
 #include "Rect.hpp"
 
 namespace kit2d {
+
+    namespace platform {
+        class Display;
+    }
 
     class Window {
     public:
@@ -36,16 +35,10 @@ namespace kit2d {
         Rect getBounds() const;
 
     private:
-        void openController(int deviceIndex);
-        void closeController(int instanceId);
-        std::size_t controllerIndex(int instanceId) const;
-
-        SDL_Window* sdlWindow;
-        SDL_Renderer* sdlRenderer;
-        std::array<SDL_GameController*, Input::maxControllers> controllers {};
+        Input input;
+        std::unique_ptr<platform::Display> display;
         OnRenderCallback onRenderCallback;
         OnUpdateCallback onUpdateCallback;
-        Input input;
         bool running { false };
     };
 
