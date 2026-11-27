@@ -63,6 +63,15 @@ bool BricksStage::updateIntro(float deltaTime) {
 
 void BricksStage::update(float deltaTime) {
     const auto& input = getInput();
+    if (input.keys.isJustPressed(kit2d::Key::F1))
+        board.setCollisionLayer(kit2d::CollisionLayer::Simple);
+    else if (input.keys.isJustPressed(kit2d::Key::F2))
+        board.setCollisionLayer(kit2d::CollisionLayer::Compound);
+    else if (input.keys.isJustPressed(kit2d::Key::F3))
+        board.setCollisionLayer(kit2d::CollisionLayer::Vector);
+    else if (input.keys.isJustPressed(kit2d::Key::F4))
+        board.setCollisionLayer(kit2d::CollisionLayer::Pixel);
+
     const auto& controller = input.controller(0);
     const bool left = input.keys.isPressed(kit2d::Key::Left) ||
         input.keys.isPressed(kit2d::Key::A) ||

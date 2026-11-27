@@ -55,6 +55,7 @@ namespace kit2d {
         void setCollisionLayerEnabled(CollisionLayer layer, bool enabled);
         bool isCollisionLayerEnabled(CollisionLayer layer) const;
         const CollisionLayerData* getCollisionLayer(CollisionLayer layer) const;
+        bool collidesWith(const Sprite& other) const;
         void restart();
         void update(float deltaTime);
 

@@ -52,8 +52,13 @@ namespace kit2d {
         Vec2 control2;
     };
 
+    namespace detail {
+        struct CollisionMesh;
+    }
+
     struct VectorCollisionPaths {
         std::vector<std::vector<CollisionPathCommand>> paths;
+        std::shared_ptr<const detail::CollisionMesh> mesh;
     };
 
     struct PixelCollisionRun {

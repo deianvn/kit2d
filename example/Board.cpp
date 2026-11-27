@@ -66,18 +66,40 @@ namespace {
         return texture;
     }
 
-    kit2d::Texture makeBallTexture() {
-        auto texture = kit2d::Texture::createSolid(12, 12, 0, 0, 0, 0);
+    const kit2d::CollisionMasks& collisionMasks() {
+        static const auto masks = kit2d::CollisionMasks::loadFromFile("assets/collisions.json");
+        return masks;
+    }
+
+    const kit2d::PixelCollisionMask& ballMask() {
+        const auto profile = collisionMasks().getProfile("ball");
+        const auto* mask = std::get_if<kit2d::PixelCollisionMask>(
+            profile->getLayer(kit2d::CollisionLayer::Pixel, std::nullopt)
+        );
+        if (!mask)
+            throw std::runtime_error { "The ball collision profile requires a pixel mask" };
+        return *mask;
+    }
+
+    kit2d::Sprite makeCollider(const char* name, int width, int height) {
+        kit2d::TextureView region;
+        region.setTextureRect({ 0, 0, width, height });
+        kit2d::Sprite sprite { region };
+        sprite.setCollisionProfile(collisionMasks().getProfile(name));
+        return sprite;
+    }
+
+    kit2d::Texture makeBallTexture(const kit2d::PixelCollisionMask& mask) {
+        auto texture = kit2d::Texture::createSolid(mask.width, mask.height, 0, 0, 0, 0);
         kit2d::Graphics graphics;
         graphics.setTarget(&texture);
-        for (int y = 0; y < 12; ++y) {
-            for (int x = 0; x < 12; ++x) {
-                const float dx = x - 5.5f, dy = y - 5.5f;
-                if (dx * dx + dy * dy > 36.0f)
-                    continue;
-                const std::uint8_t shade = x + y < 11 ? 255 : 170;
-                graphics.setColor(shade, 240, 255, 255);
-                graphics.drawPoint(x, y);
+        for (int y = 0; y < mask.height; ++y) {
+            for (const auto& run : mask.rows[y]) {
+                for (int x = run.x; x < run.x + run.length; ++x) {
+                    const std::uint8_t shade = x + y < 11 ? 255 : 170;
+                    graphics.setColor(shade, 240, 255, 255);
+                    graphics.drawPoint(x, y);
+                }
             }
         }
         graphics.setTarget();
@@ -95,6 +117,10 @@ Board::Board(
     : x(x), y(y), width(width), height(height) {
     if (width < 240 || height < 360)
         throw std::invalid_argument { "The playfield must be at least 240 by 360 pixels" };
+    const auto& mask = ballMask();
+    ball = makeCollider("ball", mask.width, mask.height);
+    ball.setSize(ballRadius * 2.0f, ballRadius * 2.0f);
+    solidCollider = makeCollider("solid", 1, 1);
     serve();
 }
 
@@ -177,14 +203,13 @@ void Board::prepare(kit2d::AssetManager& assetManager) {
     }
     assetManager.addTexture("pixel", kit2d::Texture::createSolid(1, 1, 255, 255, 255));
     assetManager.addTexture("paddle", makePaddleTexture());
-    assetManager.addTexture("ball", makeBallTexture());
+    assetManager.addTexture("ball", makeBallTexture(ballMask()));
     pixel = assetManager.getTexture("pixel");
     paddleCostume = kit2d::Sprite { assetManager.getTexture("paddle") };
     paddleCostume.setSize(paddleWidth, paddleHeight);
-    ballCostume = kit2d::Sprite { assetManager.getTexture("ball") };
-    ballCostume.setSize(ballRadius * 2.0f, ballRadius * 2.0f);
     paddle.dress(paddleCostume);
-    ball.dress(ballCostume);
+    ball.setTextureView(assetManager.getTexture("ball"));
+    ball.setCollisionProfile(collisionMasks().getProfile("ball"));
     for (auto& brick : bricks)
         brick.prepare(assetManager);
     restart();
@@ -195,6 +220,16 @@ void Board::setInput(Input input) {
         throw std::invalid_argument { "Paddle input must be finite" };
     input.movement = std::clamp(input.movement, -1.0f, 1.0f);
     this->input = input;
+}
+
+void Board::setCollisionLayer(kit2d::CollisionLayer layer) {
+    const auto index = static_cast<std::size_t>(layer);
+    const auto count = static_cast<std::size_t>(kit2d::CollisionLayer::Count);
+    if (index >= count)
+        throw std::invalid_argument { "Unknown ball collision layer" };
+    for (std::size_t i = 0; i < count; ++i)
+        ball.setCollisionLayerEnabled(static_cast<kit2d::CollisionLayer>(i), i <= index);
+    collisionLayer = layer;
 }
 
 void Board::restart() {
@@ -215,9 +250,13 @@ void Board::serve() {
 }
 
 void Board::attachBall() {
-    ballPosition = { paddle.getPosition().x + paddleWidth / 2.0f,
-        paddle.getPosition().y - ballRadius - 2.0f };
-    ball.setPosition(ballPosition.x - ballRadius, ballPosition.y - ballRadius);
+    const auto& position = paddle.getPosition();
+    setBallPosition({ position.x + paddleWidth / 2.0f, position.y - ballRadius - 2.0f });
+}
+
+void Board::setBallPosition(const kit2d::Vec2& position) {
+    ballPosition = position;
+    ball.setPosition(position.x - ballRadius, position.y - ballRadius);
 }
 
 void Board::movePaddle(const Input& controls, float deltaTime) {
@@ -273,29 +312,31 @@ void Board::act(float deltaTime) {
         movePaddle(controls, step);
         moveBall(step);
     }
-    ball.setPosition(ballPosition.x - ballRadius, ballPosition.y - ballRadius);
+}
+
+bool Board::collidesWithSolid(float x, float y, float width, float height) {
+    solidCollider.setPosition(x, y);
+    solidCollider.setSize(width, height);
+    return ball.collidesWith(solidCollider);
 }
 
 bool Board::collide(Brick& brick) {
     const auto& position = brick.getPosition();
+    if (!collidesWithSolid(position.x, position.y, brick.getWidth(), brick.getHeight()))
+        return false;
+
     const float closestX = std::clamp(ballPosition.x, position.x, position.x + brick.getWidth());
     const float closestY = std::clamp(ballPosition.y, position.y, position.y + brick.getHeight());
     kit2d::Vec2 normal { ballPosition.x - closestX, ballPosition.y - closestY };
     const float distance = normal.length();
-    if (distance >= ballRadius)
-        return false;
-
-    if (distance > 0.0001f) {
-        normal *= 1.0f / distance;
-        ballPosition += normal * (ballRadius - distance + 0.01f);
-    } else {
-        // A newly overlapping center is pushed back against its incoming direction.
-        normal = ballVelocity.normalize() * -1.0f;
-        ballPosition += normal * (ballRadius + 0.01f);
-    }
+    normal = distance > 0.0001f ? normal * (1.0f / distance) : ballVelocity.normalize() * -1.0f;
     const float approach = ballVelocity.dot(normal);
     if (approach >= 0.0f)
         return false;
+
+    // Clear the full sprite bounds so the correction works for each ball mask.
+    const float extent = ballRadius * (std::abs(normal.x) + std::abs(normal.y));
+    setBallPosition(ballPosition + normal * (extent - distance + 0.01f));
     ballVelocity -= normal * (2.0f * approach);
     score += brick.hit();
     if (brick.isDestroyed()) {
@@ -313,25 +354,24 @@ bool Board::collide(Brick& brick) {
 }
 
 void Board::moveBall(float deltaTime) {
-    const auto previous = ballPosition;
-    ballPosition += ballVelocity * deltaTime;
-    if (ballPosition.x < left() + ballRadius) {
-        ballPosition.x = left() + ballRadius;
+    const float previousY = ballPosition.y;
+    auto position = ballPosition + ballVelocity * deltaTime;
+    if (position.x < left() + ballRadius) {
+        position.x = left() + ballRadius;
         ballVelocity.x = std::abs(ballVelocity.x);
-    } else if (ballPosition.x > right() - ballRadius) {
-        ballPosition.x = right() - ballRadius;
+    } else if (position.x > right() - ballRadius) {
+        position.x = right() - ballRadius;
         ballVelocity.x = -std::abs(ballVelocity.x);
     }
-    if (ballPosition.y < top() + ballRadius) {
-        ballPosition.y = top() + ballRadius;
+    if (position.y < top() + ballRadius) {
+        position.y = top() + ballRadius;
         ballVelocity.y = std::abs(ballVelocity.y);
     }
+    setBallPosition(position);
 
     const auto& paddlePosition = paddle.getPosition();
-    if (ballVelocity.y > 0.0f && previous.y + ballRadius <= paddlePosition.y &&
-        ballPosition.y + ballRadius >= paddlePosition.y &&
-        ballPosition.x >= paddlePosition.x - ballRadius &&
-        ballPosition.x <= paddlePosition.x + paddleWidth + ballRadius) {
+    if (ballVelocity.y > 0.0f && previousY < paddlePosition.y &&
+        collidesWithSolid(paddlePosition.x, paddlePosition.y, paddleWidth, paddleHeight)) {
         const float offset = std::clamp(
             (ballPosition.x - paddlePosition.x - paddleWidth / 2.0f) / (paddleWidth / 2.0f), -1.0f,
             1.0f
@@ -341,7 +381,7 @@ void Board::moveBall(float deltaTime) {
         ballVelocity.x =
             std::copysign(std::max(std::abs(horizontal), 0.18f) * ballSpeed, direction);
         ballVelocity.y = -std::sqrt(ballSpeed * ballSpeed - ballVelocity.x * ballVelocity.x);
-        ballPosition.y = paddlePosition.y - ballRadius - 0.01f;
+        setBallPosition({ ballPosition.x, paddlePosition.y - ballRadius - 0.01f });
     }
 
     for (auto& brick : bricks) {
@@ -445,7 +485,7 @@ void Board::draw(kit2d::SpriteBatch& batch) {
         kit2d::Color { 4, 9, 19, 255 }
     );
     paddle.draw(batch);
-    ball.draw(batch);
+    batch.draw(ball);
 
     drawText(batch, "NEON BREAK", left(), y + 16, 2, cyan);
     drawText(batch, "LEVEL 01", right() - 62, y + 16, 2, muted);
@@ -455,6 +495,8 @@ void Board::draw(kit2d::SpriteBatch& batch) {
         left(), y + 42, 2, white
     );
     drawText(batch, "LIVES " + std::to_string(lives), right() - 54, y + 42, 2, orange);
+    constexpr std::array collisionModes { "F1 SIMPLE", "F2 COMPOUND", "F3 VECTOR", "F4 PIXEL" };
+    drawCenteredText(batch, collisionModes[static_cast<std::size_t>(collisionLayer)], y + 58, 2, muted);
     drawCenteredText(batch, "MOVE A/D OR ARROWS OR MOUSE", y + height - 34, 2, muted);
     drawCenteredText(batch, "SPACE LAUNCH   P PAUSE   R RESTART", y + height - 18, 2, muted);
 

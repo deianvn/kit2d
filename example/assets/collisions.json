@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "sprites": {
+    "solid": {
+      "shared": {
+        "simple": { "type": "rect", "x": 0, "y": 0, "width": 1, "height": 1 }
+      }
+    },
+    "ball": {
+      "shared": {
+        "simple": { "type": "rect", "x": 0, "y": 0, "width": 12, "height": 12 },
+        "compound": {
+          "shapes": [
+            { "type": "rect", "x": 2, "y": 0, "width": 8, "height": 12 },
+            { "type": "rect", "x": 0, "y": 2, "width": 12, "height": 8 }
+          ]
+        },
+        "vector": {
+          "paths": [
+            [
+              { "op": "moveTo", "to": [12, 6] },
+              { "op": "cubicTo", "to": [6, 12], "control": [12, 9.3137], "control2": [9.3137, 12] },
+              { "op": "cubicTo", "to": [0, 6], "control": [2.6863, 12], "control2": [0, 9.3137] },
+              { "op": "cubicTo", "to": [6, 0], "control": [0, 2.6863], "control2": [2.6863, 0] },
+              { "op": "cubicTo", "to": [12, 6], "control": [9.3137, 0], "control2": [12, 2.6863] },
+              { "op": "close" }
+            ]
+          ]
+        },
+        "pixel": {
+          "width": 12,
+          "height": 12,
+          "rows": [
+            [[4, 4]],
+            [[2, 8]],
+            [[1, 10]],
+            [[1, 10]],
+            [[0, 12]],
+            [[0, 12]],
+            [[0, 12]],
+            [[0, 12]],
+            [[1, 10]],
+            [[1, 10]],
+            [[2, 8]],
+            [[4, 4]]
+          ]
+        }
+      }
+    }
+  }
+}

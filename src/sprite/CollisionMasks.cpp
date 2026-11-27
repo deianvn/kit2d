@@ -1,4 +1,5 @@
 #include "kit2d/sprite/CollisionMasks.hpp"
+#include "CollisionGeometry.hpp"
 #include "CollisionJson.hpp"
 
 #include <algorithm>
@@ -189,6 +190,11 @@ namespace kit2d {
                     }
                 }
                 result.paths.push_back(std::move(commands));
+            }
+            try {
+                result.mesh = detail::tessellate(result);
+            } catch (const std::invalid_argument& error) {
+                node.fail(error.what());
             }
             return result;
         }

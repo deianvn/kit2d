@@ -74,6 +74,9 @@ if(BUILD_TESTING)
     target_link_libraries(collision-mask-tests PRIVATE kit2d-sprite)
     add_test(NAME collision-masks COMMAND collision-mask-tests
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/assets/collisions.json")
+    add_executable(sprite-collision-tests tests/SpriteCollisionTests.cpp)
+    target_link_libraries(sprite-collision-tests PRIVATE kit2d-sprite)
+    add_test(NAME sprite-collision COMMAND sprite-collision-tests)
 endif()
 
 if(BUILD_TESTING AND kit2d_desktop)

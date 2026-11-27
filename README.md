@@ -181,8 +181,8 @@ the underlying textures alive while the sprite uses them.
 
 ## Sprite collision contract
 
-This contract defines how the sprite collision layers work together. A query
-uses each sprite's current frame and transform. Two sprites collide when their
+Call `sprite.collidesWith(other)` to test two sprites. The query uses each
+sprite's current frame and transform. Two sprites collide when their
 finest enabled collision areas share positive area in world space. Shapes that
 only touch at an edge or point do not collide. Swapping the sprites produces the
 same result.
@@ -267,7 +267,9 @@ Points in paths, capsules, and polygons use `[x, y]`. See the
 [collision fixture](tests/assets/collisions.json) for all four layers in one file.
 The loader validates structure and geometry fields. Binding checks that frame IDs
 exist in the supplied sequence and that masks match source frame dimensions.
-This API exposes resolved data for the collision checks described above.
+Kit2D flattens Bézier curves at load time with a tolerance of 1/8 source pixel.
+It caches the filled outline as convex pieces. For pixel masks, the query scans
+only rows and runs that could overlap the other sprite.
 
 ## Actors
 
@@ -394,7 +396,14 @@ up the ball. A miss costs one of three lives.
 | P | Pause or resume |
 | Space while paused | Resume |
 | R | Restart the level, score, and lives |
+| F1 / F2 / F3 / F4 | Switch the ball to simple / compound / Bézier / pixel collision |
 | Escape | Quit |
+
+The ball starts in F4 mode with all four layers enabled. The game shows the
+current mode above the playfield. F1–F3 let you try each earlier layer as the
+finest check against the rectangular bricks and paddle. The ball's collision
+shapes are in `example/assets/collisions.json`. Its pixel mask also supplies
+the visible silhouette.
 
 Bricks use looping two-texture `Sprite` animations at 4 FPS, advanced by
 `Actor::act(deltaTime)`. Silver armor takes two hits. Its first hit replaces the
@@ -494,4 +503,5 @@ cmake --build . --target bricks
 ./bricks
 ```
 
-Run from the build directory so the game can read the copied `assets/level.txt`.
+Run from the build directory so the game can read the copied level and collision
+assets.

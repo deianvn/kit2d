@@ -201,8 +201,12 @@ namespace {
         );
     }
 
-    void testWinningTheLevel(float deltaTime) {
+    void testWinningTheLevel(
+        float deltaTime,
+        kit2d::CollisionLayer layer = kit2d::CollisionLayer::Pixel
+    ) {
         Board board { 0, 0, 480, 800 };
+        board.setCollisionLayer(layer);
         board.load("assets/level.txt");
         launch(board);
         bool bouncedOffPaddle = false;
@@ -260,6 +264,9 @@ int main() {
         testWinningTheLevel(1.0f / 30.0f);
         testWinningTheLevel(1.0f / 60.0f);
         testWinningTheLevel(1.0f / 120.0f);
+        testWinningTheLevel(step, kit2d::CollisionLayer::Simple);
+        testWinningTheLevel(step, kit2d::CollisionLayer::Compound);
+        testWinningTheLevel(step, kit2d::CollisionLayer::Vector);
         std::cout << "Bricks gameplay tests passed\n";
         return 0;
     } catch (const std::exception& error) {

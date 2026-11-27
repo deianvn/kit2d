@@ -31,6 +31,7 @@ public:
     void draw(kit2d::SpriteBatch& spriteBatch) override;
     void load(const char* path);
     void setInput(Input input);
+    void setCollisionLayer(kit2d::CollisionLayer layer);
     State getState() const {
         return state;
     }
@@ -70,8 +71,10 @@ private:
     void restart();
     void serve();
     void attachBall();
+    void setBallPosition(const kit2d::Vec2& position);
     void movePaddle(const Input& controls, float deltaTime);
     void moveBall(float deltaTime);
+    bool collidesWithSolid(float x, float y, float width, float height);
     bool collide(Brick& brick);
     void drawRect(
         kit2d::SpriteBatch& batch,
@@ -101,9 +104,10 @@ private:
     int brickWidth { 0 };
     std::vector<Brick> bricks;
     kit2d::Actor paddle;
-    kit2d::Actor ball;
     kit2d::Sprite paddleCostume;
-    kit2d::Sprite ballCostume;
+    kit2d::Sprite ball;
+    kit2d::Sprite solidCollider;
+    kit2d::CollisionLayer collisionLayer { kit2d::CollisionLayer::Pixel };
     kit2d::TextureView pixel;
     kit2d::Vec2 ballPosition;
     kit2d::Vec2 ballVelocity;
