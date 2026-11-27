@@ -271,6 +271,63 @@ Kit2D flattens Bézier curves at load time with a tolerance of 1/8 source pixel.
 It caches the filled outline as convex pieces. For pixel masks, the query scans
 only rows and runs that could overlap the other sprite.
 
+## Collision editor
+
+For a walkthrough of the app and its controls, see the
+[Collision Editor guide](tools/collision-editor/README.md).
+
+Build and open the SDL2 desktop tool with a folder of source frames, individual
+images, or an atlas manifest.
+
+```sh
+cmake -S . -B build
+cmake --build build --target collision-editor
+./build/collision-editor assets/sprites/
+./build/collision-editor --masks assets/collisions.json assets/atlas.json
+```
+
+To configure and build the editor on its own from the repository root:
+
+```sh
+cmake -S tools/collision-editor -B build-collision-editor
+cmake --build build-collision-editor
+./build-collision-editor/collision-editor --masks example/assets/collisions.json
+```
+
+You can also drag artwork or a collision JSON file onto the window. Image names
+such as `run_002.png` and `run_010.png` appear in the frame strip with source IDs
+2 and 10. Use the arrows beside the sprite name to switch between sprites.
+Open an existing JSON with **Open masks**. Keep the matching artwork open to
+edit over the original frames, or work directly in the mask preview.
+
+1. Pick a frame and choose **All frames** to edit the shared layers or
+   **This frame** to override them for the selected frame. **Inherit** restores
+   the shared value for the selected layer. **Disable** turns that layer off
+   for the selected scope.
+2. Choose **Brush** or **Erase** with the **Region** target to mark the part of
+   the artwork to use. **Select alpha** selects every opaque or translucent
+   pixel in the frame.
+3. Choose **Fit rect** or **Fit circle**, then **Generate 4 layers**. This writes
+   a simple shape, compound rectangles, Bézier contours, and an exact pixel
+   mask for the marked pixels with nonzero alpha. Generation replaces the
+   layers in the current scope. Detailed layers can be previewed together with
+   **Show all layers**. Very complex selections are simplified in the compound
+   and Bézier layers.
+4. Select a layer (keys **1–4**). Use **Rect** and **Circle** to draw shapes, or
+   drag a shape and its handles with **Select**. In the Bézier layer, use **Pen**
+   to add anchors, drag while adding an anchor to curve it, and press **Enter**
+   to close the contour. Select an existing path to move its nodes and controls
+   or resize it with the outer corner handles. In the pixel layer, set the
+   brush target to **Pixels** to paint directly into the collision mask.
+5. Use **Save** or **Save as** to write Kit2D version 1 collision JSON. Shared
+   pixel masks require the same source dimensions on every frame that inherits
+   them. Use frame-specific masks when dimensions vary.
+
+Use the wheel to zoom, middle-drag to pan, and **F** to fit. The frame strip
+scrolls horizontally. **Ctrl/Cmd+Z** undoes mask changes and **Ctrl/Cmd+Shift+Z**
+redoes them. The editor is enabled by default for desktop builds and can be
+disabled with `-DKIT2D_BUILD_COLLISION_EDITOR=OFF`.
+
 ## Actors
 
 `Actor` owns its current sprite and provides `act(deltaTime)` and
