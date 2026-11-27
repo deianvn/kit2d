@@ -179,6 +179,62 @@ without changing the sprite's configuration or position.
 and single-view sprites remain static. Views do not own their textures, so keep
 the underlying textures alive while the sprite uses them.
 
+## Sprite collision contract
+
+This contract defines the behavior for the planned sprite collision API. A query
+uses each sprite's current frame and transform. Two sprites collide when their
+finest enabled collision areas share positive area in world space. Shapes that
+only touch at an edge or point do not collide. Swapping the sprites produces the
+same result.
+
+| Layer | Occupied area |
+|---|---|
+| 1. Simple | One circle or rectangle |
+| 2. Compound | The union of multiple simple shapes, such as circles, rectangles, capsules, or convex polygons |
+| 3. Vector | Closed paths of lines and Bézier curves, with an even–odd fill rule for holes |
+| 4. Pixel | The union of opaque pixel cells in the current frame's collision mask |
+
+### Frame settings
+
+Each layer can be enabled or disabled on the sprite. Each animation has shared
+collision data for its frames. A frame can inherit the shared data, replace it,
+or disable that layer for the frame. A sprite-level disable applies to every
+frame. Overrides use the source frame ID within an animation. For example,
+`run_002.png` uses frame ID `2` even if it occupies index `0` in the playback
+sequence.
+
+A missing or disabled layer supplies no geometry. An enabled empty pixel mask
+supplies an empty area, so a frame with that mask cannot collide. A sprite with
+no resolved collision layer cannot collide.
+
+### Progressive checks
+
+1. Walk the layers in order. For each sprite, use its most precise resolved
+   layer up to the current step. Carry that area forward when the next layer is
+   missing or disabled. Skip a step if either sprite has no area defined yet or
+   neither sprite's selection has changed.
+2. Before the final step, a selected area can rule out a hit only if it encloses
+   that sprite's finest enabled area for the current frame. If enclosure is
+   unknown, use conservative bounds of the finest area in its place. This lets
+   a coarse check reject quickly without missing a hit in a later layer.
+3. Test the actual areas at the final step. For example, a rectangle-only brick
+   can be tested against the other sprite's opaque pixel cells. The brick
+   supplies its rectangle at each step.
+
+### Coordinates
+
+Author shapes and masks in original frame pixels, measured from the top-left
+corner. Atlas placement does not move collision data. Map frame pixels to the
+sprite's displayed size, then apply its origin, scale, rotation, and position
+just as drawing does. This includes mirroring and nonuniform scale. Camera and
+viewport transforms do not affect collision queries.
+
+A pixel mask represents whole source pixel cells. For example, the pixel at
+`(3, 5)` occupies the unit square starting at `(3, 5)`. Test the transformed
+cell area, since a thin overlap can miss the center of the pixel. Mask data can
+come from the asset pipeline or the editor and does not require reading back a
+texture at runtime.
+
 ## Actors
 
 `Actor` owns its current sprite and provides `act(deltaTime)` and
