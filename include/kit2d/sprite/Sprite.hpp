@@ -7,6 +7,7 @@
 
 #include "../core/RenderTypes.hpp"
 #include "../core/TextureView.hpp"
+#include "CollisionMasks.hpp"
 #include "Vec2.hpp"
 
 namespace kit2d {
@@ -46,6 +47,14 @@ namespace kit2d {
             float a = 1.0f
         );
         const Color& getColor() const;
+        void setCollisionProfile(
+            std::shared_ptr<const CollisionProfile> profile,
+            std::vector<CollisionFrameId> frameIds = {}
+        );
+        void clearCollisionProfile();
+        void setCollisionLayerEnabled(CollisionLayer layer, bool enabled);
+        bool isCollisionLayerEnabled(CollisionLayer layer) const;
+        const CollisionLayerData* getCollisionLayer(CollisionLayer layer) const;
         void restart();
         void update(float deltaTime);
 
@@ -57,6 +66,11 @@ namespace kit2d {
         void updateVertices();
 
         std::vector<TextureView> textureViews;
+        std::shared_ptr<const CollisionProfile> collisionProfile;
+        std::vector<CollisionFrameId> collisionFrameIds;
+        std::array<bool, CollisionProfile::layerCount> collisionLayersEnabled {
+            true, true, true, true
+        };
         float frameRate { 12.0f };
         std::size_t frameIndex { 0 };
         double frameProgress { 0.0 };

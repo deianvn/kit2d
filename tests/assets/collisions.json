@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sprites": {
+    "player/slash": {
+      "shared": {
+        "simple": { "type": "rect", "x": 0, "y": 0, "width": 4, "height": 2 },
+        "compound": {
+          "shapes": [
+            { "type": "circle", "x": 1, "y": 1, "radius": 1 },
+            { "type": "capsule", "start": [1, 1], "end": [3, 1], "radius": 0.5 },
+            { "type": "polygon", "points": [[0, 0], [4, 0], [2, 2]] }
+          ]
+        },
+        "vector": {
+          "paths": [
+            [
+              { "op": "moveTo", "to": [0, 0] },
+              { "op": "quadraticTo", "to": [4, 0], "control": [2, 2] },
+              { "op": "cubicTo", "to": [0, 0], "control": [4, 2], "control2": [0, 2] },
+              { "op": "close" }
+            ]
+          ]
+        },
+        "pixel": { "width": 4, "height": 2, "rows": [[[1, 2]], []] }
+      },
+      "frames": {
+        "2": {
+          "compound": {
+            "shapes": [{ "type": "rect", "x": 0, "y": 0, "width": 4, "height": 2 }]
+          },
+          "pixel": { "width": 4, "height": 2, "rows": [[], []] }
+        },
+        "10": { "pixel": false }
+      }
+    },
+    "brick": {
+      "shared": {
+        "simple": { "type": "circle", "x": 2, "y": 1, "radius": 1 }
+      }
+    }
+  }
+}

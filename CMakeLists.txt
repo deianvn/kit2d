@@ -69,6 +69,13 @@ if(KIT2D_BUILD_ATLAS)
     add_subdirectory(tools/atlas)
 endif()
 
+if(BUILD_TESTING)
+    add_executable(collision-mask-tests tests/CollisionMaskTests.cpp)
+    target_link_libraries(collision-mask-tests PRIVATE kit2d-sprite)
+    add_test(NAME collision-masks COMMAND collision-mask-tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/assets/collisions.json")
+endif()
+
 if(BUILD_TESTING AND kit2d_desktop)
     function(add_desktop_test target name)
         add_executable(${target} ${ARGN})

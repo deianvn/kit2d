@@ -1,6 +1,7 @@
 #include "../../include/kit2d/sprite/Sprite.hpp"
 #include "Geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -21,6 +22,7 @@ namespace kit2d {
 
     void Sprite::setTextureViews(std::vector<TextureView> textureViews) {
         this->textureViews = std::move(textureViews);
+        clearCollisionProfile();
         restart();
     }
 
@@ -114,6 +116,66 @@ namespace kit2d {
 
     const Color& Sprite::getColor() const {
         return color;
+    }
+
+    void Sprite::setCollisionProfile(
+        std::shared_ptr<const CollisionProfile> profile,
+        std::vector<CollisionFrameId> frameIds
+    ) {
+        if (!profile)
+            throw std::invalid_argument { "Collision profile must not be null" };
+        const auto prefix = "Collision sprite '" + profile->getName() + "': ";
+        if (frameIds.empty() && textureViews.size() == 1)
+            frameIds.emplace_back();
+        if (textureViews.empty() || frameIds.size() != textureViews.size()) {
+            throw std::invalid_argument { prefix + "expected one source ID per texture view" };
+        }
+        if (frameIds.size() > 1 && std::find(frameIds.begin(), frameIds.end(), std::nullopt) !=
+            frameIds.end())
+            throw std::invalid_argument { prefix + "animation frames require source IDs" };
+
+        auto sourceIds = frameIds;
+        std::sort(sourceIds.begin(), sourceIds.end());
+        for (const auto& entry : profile->frames) {
+            if (!std::binary_search(sourceIds.begin(), sourceIds.end(), CollisionFrameId { entry.first })) {
+                throw std::invalid_argument {
+                    prefix + "unknown source frame " + std::to_string(entry.first)
+                };
+            }
+        }
+
+        for (std::size_t i = 0; i < frameIds.size(); ++i) {
+            const auto* mask = std::get_if<PixelCollisionMask>(
+                profile->getLayer(CollisionLayer::Pixel, frameIds[i])
+            );
+            const auto& rect = textureViews[i].getTextureRect();
+            if (mask && (mask->width != rect.width || mask->height != rect.height)) {
+                throw std::invalid_argument { prefix + "pixel mask dimensions differ from frame " +
+                    (frameIds[i] ? std::to_string(*frameIds[i]) : "static") };
+            }
+        }
+
+        collisionProfile = std::move(profile);
+        collisionFrameIds = std::move(frameIds);
+    }
+
+    void Sprite::clearCollisionProfile() {
+        collisionProfile.reset();
+        collisionFrameIds.clear();
+    }
+
+    void Sprite::setCollisionLayerEnabled(CollisionLayer layer, bool enabled) {
+        collisionLayersEnabled.at(static_cast<std::size_t>(layer)) = enabled;
+    }
+
+    bool Sprite::isCollisionLayerEnabled(CollisionLayer layer) const {
+        return collisionLayersEnabled.at(static_cast<std::size_t>(layer));
+    }
+
+    const CollisionLayerData* Sprite::getCollisionLayer(CollisionLayer layer) const {
+        if (!isCollisionLayerEnabled(layer) || !collisionProfile)
+            return nullptr;
+        return collisionProfile->getLayer(layer, collisionFrameIds[frameIndex]);
     }
 
     void Sprite::restart() {

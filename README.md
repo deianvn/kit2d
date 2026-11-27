@@ -181,7 +181,7 @@ the underlying textures alive while the sprite uses them.
 
 ## Sprite collision contract
 
-This contract defines the behavior for the planned sprite collision API. A query
+This contract defines how the sprite collision layers work together. A query
 uses each sprite's current frame and transform. Two sprites collide when their
 finest enabled collision areas share positive area in world space. Shapes that
 only touch at an edge or point do not collide. Swapping the sprites produces the
@@ -234,6 +234,40 @@ A pixel mask represents whole source pixel cells. For example, the pixel at
 cell area, since a thin overlap can miss the center of the pixel. Mask data can
 come from the asset pipeline or the editor and does not require reading back a
 texture at runtime.
+
+### Loading collision data
+
+Keep `collisions.json` beside the atlas metadata. Load it independently and bind
+a profile to a sprite using its texture views' source frame IDs in playback order.
+
+```cpp
+const auto masks = kit2d::CollisionMasks::loadFromFile("assets/collisions.json");
+sprite.setCollisionProfile(masks.getProfile("player/slash"), { 2, 10 });
+sprite.setCollisionLayerEnabled(kit2d::CollisionLayer::Pixel, false);
+const auto* simple = sprite.getCollisionLayer(kit2d::CollisionLayer::Simple);
+```
+
+A static sprite with an unnumbered frame can omit the ID list. Replacing the
+texture views clears the binding. Rebind with the new sequence's IDs. Sprite
+copies share the immutable profile and keep their own frame and layer settings.
+
+Version 1 has a `version` field set to `1` and a `sprites` object keyed by the
+atlas sprite name. Each entry can contain `shared` layers and a `frames`
+object keyed by canonical decimal IDs such as `"2"`. An omitted frame layer
+inherits. A layer object replaces the shared data and `false` disables it.
+
+| Layer key | JSON data |
+|---|---|
+| `simple` | A `rect` with `x`, `y`, `width`, and `height`, or a `circle` with center `x`, `y`, and `radius`. Shapes use a `type` field. |
+| `compound` | An object with a `shapes` array. It accepts rects, circles, `capsule` shapes with `start`, `end`, and `radius`, and `polygon` shapes with 3–256 strictly convex `points` in winding order. |
+| `vector` | An object with a `paths` array. Each contour is an array of commands with an `op` field. Start with `moveTo`, add `lineTo`, `quadraticTo`, or `cubicTo`, and finish with `close`. Segment destinations use `to`. Curves add `control` and cubic curves also add `control2`. |
+| `pixel` | An object with `width`, `height`, and a `rows` array with one entry per row. Each row lists non-overlapping `[x, length]` runs in ascending order. Use `[]` for a transparent row. |
+
+Points in paths, capsules, and polygons use `[x, y]`. See the
+[collision fixture](tests/assets/collisions.json) for all four layers in one file.
+The loader validates structure and geometry fields. Binding checks that frame IDs
+exist in the supplied sequence and that masks match source frame dimensions.
+This API exposes resolved data for the collision checks described above.
 
 ## Actors
 
