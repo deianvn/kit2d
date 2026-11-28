@@ -1,6 +1,5 @@
 #include "kit2d/platform/Backend.hpp"
-
-#include <SDL.h>
+#include "SdlAudioFormat.hpp"
 
 #include <cstring>
 #include <limits>
@@ -14,25 +13,22 @@ namespace kit2d::platform {
         Uint32 length = 0;
         if (!SDL_LoadWAV(path, &source, &buffer, &length))
             throw std::runtime_error { SDL_GetError() };
-        const std::unique_ptr<Uint8, decltype(&SDL_FreeWAV)> wav { buffer, SDL_FreeWAV };
-        SDL_AudioCVT conversion {};
-        if (SDL_BuildAudioCVT(&conversion, source.format, source.channels, source.freq,
-                AUDIO_F32SYS, 2, 48000) < 0)
-            throw std::runtime_error { SDL_GetError() };
-        if (length > static_cast<Uint32>(std::numeric_limits<int>::max()) ||
-            length == 0)
+        const std::unique_ptr<Uint8, decltype(&SDL_free)> wav { buffer, SDL_free };
+        if (length == 0 || length > static_cast<Uint32>(std::numeric_limits<int>::max()))
             throw std::invalid_argument { "Sound data must be nonempty and fit in memory" };
-        std::vector<Uint8> converted(static_cast<std::size_t>(length) * conversion.len_mult);
-        std::memcpy(converted.data(), buffer, length);
-        conversion.buf = converted.data();
-        conversion.len = static_cast<int>(length);
-        if (SDL_ConvertAudio(&conversion) < 0)
+
+        Uint8* convertedBuffer = nullptr;
+        int convertedLength = 0;
+        if (!SDL_ConvertAudioSamples(&source, wav.get(), static_cast<int>(length), &audioFormat,
+                &convertedBuffer, &convertedLength))
             throw std::runtime_error { SDL_GetError() };
-        auto result = std::make_shared<std::vector<float>>(
-            conversion.len_cvt / sizeof(float));
-        if (result->empty() || result->size() % 2 != 0)
+        const std::unique_ptr<Uint8, decltype(&SDL_free)> converted { convertedBuffer, SDL_free };
+        constexpr int frameBytes = sizeof(float) * audioFormat.channels;
+        if (convertedLength <= 0 || convertedLength % frameBytes != 0)
             throw std::invalid_argument { "Sound must contain complete stereo frames" };
-        std::memcpy(result->data(), converted.data(), result->size() * sizeof(float));
+
+        auto result = std::make_shared<std::vector<float>>(convertedLength / sizeof(float));
+        std::memcpy(result->data(), converted.get(), static_cast<std::size_t>(convertedLength));
         return result;
     }
 

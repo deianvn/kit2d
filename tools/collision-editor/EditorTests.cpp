@@ -1,7 +1,8 @@
 #include "Editor.hpp"
 #include "kit2d/sprite/Sprite.hpp"
 
-#include <SDL_image.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <iostream>
 #include <random>
@@ -125,23 +126,23 @@ namespace {
     }
 
     void image(const fs::path& path) {
-        auto surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)> {
-            SDL_CreateRGBSurfaceWithFormat(0, 16, 16, 32, SDL_PIXELFORMAT_RGBA32), SDL_FreeSurface
+        auto surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> {
+            SDL_CreateSurface(16, 16, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface
         };
         check(surface != nullptr, "Cannot create the test frame");
-        SDL_FillRect(surface.get(), nullptr, SDL_MapRGBA(surface->format, 135, 150, 210, 255));
-        check(IMG_SavePNG(surface.get(), path.u8string().c_str()) == 0, "Cannot write the test frame");
+        SDL_FillSurfaceRect(surface.get(), nullptr, SDL_MapSurfaceRGBA(surface.get(), 135, 150, 210, 255));
+        check(IMG_SavePNG(surface.get(), path.u8string().c_str()), "Cannot write the test frame");
     }
 
     void push(SDL_Event event) {
-        check(SDL_PushEvent(&event) == 1, "Could not queue an editor input event");
+        check(SDL_PushEvent(&event), "Could not queue an editor input event");
     }
 
-    void key(SDL_Keycode code, SDL_Keymod modifier = KMOD_NONE) {
+    void key(SDL_Keycode code, SDL_Keymod modifier = SDL_KMOD_NONE) {
         SDL_Event event {};
-        event.type = SDL_KEYDOWN;
-        event.key.keysym.sym = code;
-        event.key.keysym.mod = modifier;
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.key = code;
+        event.key.mod = modifier;
         push(event);
     }
 
@@ -155,18 +156,18 @@ namespace {
     }
 
     void click(int x, int y) {
-        button(x, y, SDL_MOUSEBUTTONDOWN);
-        button(x, y, SDL_MOUSEBUTTONUP);
+        button(x, y, SDL_EVENT_MOUSE_BUTTON_DOWN);
+        button(x, y, SDL_EVENT_MOUSE_BUTTON_UP);
     }
 
     void dragMouse(int x, int y, int endX, int endY) {
-        button(x, y, SDL_MOUSEBUTTONDOWN);
+        button(x, y, SDL_EVENT_MOUSE_BUTTON_DOWN);
         SDL_Event event {};
-        event.type = SDL_MOUSEMOTION;
+        event.type = SDL_EVENT_MOUSE_MOTION;
         event.motion.x = endX;
         event.motion.y = endY;
         push(event);
-        button(endX, endY, SDL_MOUSEBUTTONUP);
+        button(endX, endY, SDL_EVENT_MOUSE_BUTTON_UP);
     }
 
     void testEditor(const fs::path& temporary, const fs::path& fixture) {
@@ -181,20 +182,19 @@ namespace {
 
         using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
         using Renderer = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
-        Window window { SDL_CreateWindow("Collision editor test", 0, 0, 960, 706,
-            SDL_WINDOW_HIDDEN), SDL_DestroyWindow };
+        Window window { SDL_CreateWindow("Collision editor test", 960, 706, SDL_WINDOW_HIDDEN), SDL_DestroyWindow };
         check(window != nullptr, "Cannot create the editor window");
-        Renderer renderer { SDL_CreateRenderer(window.get(), -1, SDL_RENDERER_SOFTWARE),
+        Renderer renderer { SDL_CreateRenderer(window.get(), "software"),
             SDL_DestroyRenderer };
         check(renderer != nullptr, "Cannot create the editor renderer");
         SDL_SetRenderDrawBlendMode(renderer.get(), SDL_BLENDMODE_BLEND);
         Editor editor { window.get(), renderer.get() };
         editor.openArtwork({ second, first });
         editor.openMasks(path);
-        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 
         // The 16px source is fitted at 24x at (255, 117) in this test window.
-        key(SDLK_b);
+        key(SDLK_B);
         dragMouse(411, 273, 459, 273);
         click(780, 490);  // Generate all four shared layers.
         click(423, 261);  // Select the generated rectangle.
@@ -215,9 +215,9 @@ namespace {
         click(279, 213);
         key(SDLK_RETURN);
 
-        key(SDLK_s, KMOD_CTRL);
+        key(SDLK_S, SDL_KMOD_CTRL);
         SDL_Event quit {};
-        quit.type = SDL_QUIT;
+        quit.type = SDL_EVENT_QUIT;
         push(quit);
         key(SDLK_RETURN); // Leave the unsaved-edit prompt if save failed.
         editor.run();
@@ -250,14 +250,12 @@ int main(int argc, char** argv) {
         const TemporaryDirectory temporary;
         testRoundTrip(argv[1], temporary.path / "round-trip.json");
         SDL_SetMainReady();
-        check(SDL_Init(SDL_INIT_VIDEO) == 0, SDL_GetError());
+        check(SDL_Init(SDL_INIT_VIDEO), SDL_GetError());
         struct Quit {
             ~Quit() {
-                IMG_Quit();
                 SDL_Quit();
             }
         } quit;
-        IMG_Init(IMG_INIT_PNG);
         testEditor(temporary.path, argv[1]);
         std::cout << "Collision editor tests passed\n";
     } catch (const std::exception& error) {

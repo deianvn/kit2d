@@ -3,7 +3,7 @@
 
 #include "kit2d/platform/Backend.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 namespace kit2d::platform {
 

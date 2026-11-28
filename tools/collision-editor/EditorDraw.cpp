@@ -211,7 +211,7 @@ namespace collision_editor {
                     [](const Frame& entry, auto id) { return entry.id < id; });
                 if (image != list.end() && image->id == frames[i]) {
                     const auto box = fitImage(image->alpha, thumb);
-                    SDL_RenderCopyF(renderer, image->texture.get(), nullptr, &box);
+                    SDL_RenderTexture(renderer, image->texture.get(), nullptr, &box);
                 }
             }
             const auto id = frames[i];
@@ -244,7 +244,7 @@ namespace collision_editor {
             }
         }
 
-        SDL_RenderSetClipRect(renderer, &area);
+        SDL_SetRenderClipRect(renderer, &area);
         const auto size = frameSize();
         const SDL_FRect image { imageOrigin.x, imageOrigin.y, size.x * zoom, size.y * zoom };
         const int left = static_cast<int>(std::clamp(std::floor(image.x), static_cast<float>(area.x),
@@ -263,11 +263,11 @@ namespace collision_editor {
                     { 69, 77, 88, 255 });
         }
         if (const auto* source = frame())
-            SDL_RenderCopyF(renderer, source->texture.get(), nullptr, &image);
+            SDL_RenderTexture(renderer, source->texture.get(), nullptr, &image);
         if (pixelOverlay && (showAll || layer == 3))
-            SDL_RenderCopyF(renderer, pixelOverlay.get(), nullptr, &image);
+            SDL_RenderTexture(renderer, pixelOverlay.get(), nullptr, &image);
         if (selectionOverlay && showSelection)
-            SDL_RenderCopyF(renderer, selectionOverlay.get(), nullptr, &image);
+            SDL_RenderTexture(renderer, selectionOverlay.get(), nullptr, &image);
 
         for (std::size_t i = 0; i < 3; ++i) {
             if (i != layer && showAll)
@@ -309,7 +309,7 @@ namespace collision_editor {
                 paintPixels ? layerColors[3] : layerColors[0]);
         }
 
-        SDL_RenderSetClipRect(renderer, nullptr);
+        SDL_SetRenderClipRect(renderer, nullptr);
         ui.button({ area.x + 14, area.y + 12, 49, 28 }, "Fit", [this] { fit(); });
         const auto imageLabel = std::to_string(size.x) + " x " + std::to_string(size.y) +
             " px   " + std::to_string(static_cast<int>(zoom * 100)) + "%" +
@@ -401,11 +401,11 @@ namespace collision_editor {
             mask.width, mask.height));
         if (!texture)
             throw std::runtime_error { SDL_GetError() };
-        SDL_SetTextureScaleMode(texture.get(), SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(texture.get(), SDL_BLENDMODE_BLEND);
         void* data;
         int pitch;
-        if (SDL_LockTexture(texture.get(), nullptr, &data, &pitch) != 0)
+        if (!SDL_LockTexture(texture.get(), nullptr, &data, &pitch))
             throw std::runtime_error { SDL_GetError() };
         auto* bytes = static_cast<std::uint8_t*>(data);
         for (int y = 0; y < mask.height; ++y) {
@@ -483,7 +483,7 @@ namespace collision_editor {
         const SDL_Rect field { x, y + 303, width - 38, 31 };
         ui.fill(field, selectPath ? SDL_Color { 44, 67, 98, 255 } : Ui::background);
         ui.borderBox(field, Ui::accent);
-        SDL_SetTextInputRect(&field);
+        SDL_SetTextInputArea(window, &field, 0);
         ui.hotZone(field, [this] { selectPath = true; });
         const auto capacity = static_cast<std::size_t>((field.w - 20) / 9);
         const auto visible = pathText.size() > capacity

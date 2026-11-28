@@ -142,21 +142,12 @@ namespace {
         batch.draw(empty);
         batch.end();
         check(sprite.getFrameIndex() == 1, "Repeated draws must not advance animation");
-        std::array<Uint8, 8> pixels {};
-        check(
-            SDL_RenderReadPixels(
-                fixture.device->nativeRenderer(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
-            ) == 0,
-            SDL_GetError()
-        );
-        check(
-            pixels[0] == 255 && pixels[1] == 0 && pixels[2] == 0,
-            "Static sprites must still render their texture"
-        );
-        check(
-            pixels[4] == 0 && pixels[5] == 255 && pixels[6] == 0,
-            "Animated sprites must render the selected frame at their position"
-        );
+        const auto redPixel = fixture.pixel(0, 0);
+        check(redPixel.r == 255 && redPixel.g == 0 && redPixel.b == 0,
+            "Static sprites must still render their texture");
+        const auto greenPixel = fixture.pixel(1, 0);
+        check(greenPixel.r == 0 && greenPixel.g == 255 && greenPixel.b == 0,
+            "Animated sprites must render the selected frame at their position");
 
         fixture.clear();
         batch.begin(graphics);
@@ -177,16 +168,9 @@ namespace {
         batch.begin(graphics);
         batch.draw(sprite);
         batch.end();
-        check(
-            SDL_RenderReadPixels(
-                fixture.device->nativeRenderer(), nullptr, SDL_PIXELFORMAT_RGBA32, pixels.data(), 8
-            ) == 0,
-            SDL_GetError()
-        );
-        check(
-            pixels[4] == 0 && pixels[5] == 0 && pixels[6] == 255,
-            "Non-looping sprites must draw their final texture after completion"
-        );
+        const auto bluePixel = fixture.pixel(1, 0);
+        check(bluePixel.r == 0 && bluePixel.g == 0 && bluePixel.b == 255,
+            "Non-looping sprites must draw their final texture after completion");
     }
 
 }

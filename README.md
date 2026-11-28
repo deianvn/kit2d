@@ -276,7 +276,7 @@ only rows and runs that could overlap the other sprite.
 For a walkthrough of the app and its controls, see the
 [Collision Editor guide](tools/collision-editor/README.md).
 
-Build and open the SDL2 desktop tool with a folder of source frames, individual
+Build and open the SDL3 desktop tool with a folder of source frames, individual
 images, or an atlas manifest.
 
 ```sh
@@ -473,8 +473,8 @@ and `V` are single-hit colored bricks; spaces and `0` are empty cells.
 
 ## Atlas CLI
 
-`atlas` packs sprite images into fixed-size PNG texture pages. It uses SDL2 and
-SDL2_image and can build separately from the Kit2D libraries.
+`atlas` packs sprite images into fixed-size PNG texture pages. It uses SDL3 and
+SDL3_image and can build separately from the Kit2D libraries.
 
 ```sh
 cmake -S . -B build
@@ -516,7 +516,7 @@ Conflicting names or frame numbers are reported as errors.
 ## Platform backends
 
 Game code uses Kit2D's `Window`, `Input`, `Graphics`, and `Texture` APIs.
-The default `sdl` backend translates those operations to SDL2. A backend
+The default `sdl` backend translates those operations to SDL3. A backend
 implements `kit2d/platform/Backend.hpp` to provide timing, display setup,
 input events, texture resources, and rendering. On a console the display can
 represent the framebuffer. Backend implementations use Kit2D's colors,
@@ -542,7 +542,8 @@ It is the default for external backends. In that configuration,
 
 ## Building
 
-With SDL2 **2.0.18 or newer** and SDL2_image installed:
+Install SDL3 **3.2.12 or newer** and SDL3_image with their CMake packages, then
+configure and build from the repository root.
 
 ```sh
 cmake -S . -B build
@@ -562,3 +563,12 @@ cmake --build . --target bricks
 
 Run from the build directory so the game can read the copied level and collision
 assets.
+
+### Android games
+
+Kit2D 0.2 uses the SDL3 Android launcher and native libraries. Add SDL3 and
+SDL3_image as CMake dependencies before adding Kit2D. Link your game's shared
+`main` target with `kit2d-scene` and `SDL3::SDL3`, and include `<SDL3/SDL_main.h>`
+in the source file that defines `main`. Configure with `BUILD_TESTING=OFF`,
+`KIT2D_BUILD_ATLAS=OFF`, and `KIT2D_BUILD_COLLISION_EDITOR=OFF` for the Android
+build. [SDL3 Android setup](https://wiki.libsdl.org/SDL3/README-android)

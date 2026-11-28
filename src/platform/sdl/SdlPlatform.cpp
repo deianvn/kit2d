@@ -2,20 +2,23 @@
 #include "kit2d/core/Err.hpp"
 #include "kit2d/core/Flags.hpp"
 
+#include <SDL3/SDL_main.h>
+
 #include <array>
 #include <optional>
 
 namespace kit2d::platform {
     namespace {
 
+        template <typename NativeFlags>
         struct FlagMapping {
             std::uint32_t portable;
-            Uint32 native;
+            NativeFlags native;
         };
 
-        template <std::size_t size>
-        Uint32 translateFlags(std::uint32_t flags, const FlagMapping (&mapping)[size]) {
-            Uint32 result = 0;
+        template <typename NativeFlags, std::size_t size>
+        NativeFlags translateFlags(std::uint32_t flags, const FlagMapping<NativeFlags> (&mapping)[size]) {
+            NativeFlags result = 0;
             for (const auto& entry : mapping) {
                 if (flags & entry.portable)
                     result |= entry.native;
@@ -36,34 +39,53 @@ namespace kit2d::platform {
             const Rect& bounds,
             std::uint32_t flags
         ) {
-            const FlagMapping mapping[] {
+            const FlagMapping<SDL_WindowFlags> mapping[] {
                 { Flags::WINDOW_FULLSCREEN, SDL_WINDOW_FULLSCREEN },
-                { Flags::WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_FULLSCREEN_DESKTOP },
+                { Flags::WINDOW_FULLSCREEN_DESKTOP, SDL_WINDOW_FULLSCREEN },
                 { Flags::WINDOW_OPENGL, SDL_WINDOW_OPENGL },
-                { Flags::WINDOW_SHOWN, SDL_WINDOW_SHOWN },
                 { Flags::WINDOW_HIDDEN, SDL_WINDOW_HIDDEN },
                 { Flags::WINDOW_BORDERLESS, SDL_WINDOW_BORDERLESS },
                 { Flags::WINDOW_RESIZABLE, SDL_WINDOW_RESIZABLE },
                 { Flags::WINDOW_MINIMIZED, SDL_WINDOW_MINIMIZED },
                 { Flags::WINDOW_MAXIMIZED, SDL_WINDOW_MAXIMIZED },
-                { Flags::WINDOW_INPUT_GRABBED, SDL_WINDOW_INPUT_GRABBED },
+                { Flags::WINDOW_INPUT_GRABBED, SDL_WINDOW_MOUSE_GRABBED },
                 { Flags::WINDOW_INPUT_FOCUS, SDL_WINDOW_INPUT_FOCUS },
                 { Flags::WINDOW_MOUSE_FOCUS, SDL_WINDOW_MOUSE_FOCUS },
-                { Flags::WINDOW_FOREIGN, SDL_WINDOW_FOREIGN },
-                { Flags::WINDOW_ALLOW_HIGHDPI, SDL_WINDOW_ALLOW_HIGHDPI },
+                { Flags::WINDOW_FOREIGN, SDL_WINDOW_EXTERNAL },
+                { Flags::WINDOW_ALLOW_HIGHDPI, SDL_WINDOW_HIGH_PIXEL_DENSITY },
                 { Flags::WINDOW_MOUSE_CAPTURE, SDL_WINDOW_MOUSE_CAPTURE },
                 { Flags::WINDOW_ALWAYS_ON_TOP, SDL_WINDOW_ALWAYS_ON_TOP },
-                { Flags::WINDOW_SKIP_TASKBAR, SDL_WINDOW_SKIP_TASKBAR },
+                { Flags::WINDOW_SKIP_TASKBAR, SDL_WINDOW_UTILITY },
                 { Flags::WINDOW_UTILITY, SDL_WINDOW_UTILITY },
-                { Flags::WINDOW_TOOLTIP, SDL_WINDOW_TOOLTIP },
-                { Flags::WINDOW_POPUP_MENU, SDL_WINDOW_POPUP_MENU },
+                // Kit2D creates top-level windows. SDL3's popup window types require a parent.
+                { Flags::WINDOW_TOOLTIP, SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP },
+                { Flags::WINDOW_POPUP_MENU, SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP },
             };
-            auto* window = SDL_CreateWindow(
-                title, windowPosition(bounds.x), windowPosition(bounds.y),
-                bounds.width, bounds.height, translateFlags(flags, mapping)
-            );
+            const auto properties = SDL_CreateProperties();
+            if (!properties)
+                throw Err { SDL_GetError() };
+            const bool configured =
+                SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title) &&
+                SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER,
+                    windowPosition(bounds.x)) &&
+                SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER,
+                    windowPosition(bounds.y)) &&
+                SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, bounds.width) &&
+                SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, bounds.height) &&
+                SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER,
+                    translateFlags(flags, mapping));
+            auto* window = configured ? SDL_CreateWindowWithProperties(properties) : nullptr;
+            SDL_DestroyProperties(properties);
             if (!window)
                 throw Err { SDL_GetError() };
+
+            if ((flags & Flags::WINDOW_FULLSCREEN) && !(flags & Flags::WINDOW_FULLSCREEN_DESKTOP)) {
+                SDL_DisplayMode mode;
+                const bool highDpi = (flags & Flags::WINDOW_ALLOW_HIGHDPI) != 0;
+                if (SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(window),
+                        bounds.width, bounds.height, 0.0f, highDpi, &mode))
+                    SDL_SetWindowFullscreenMode(window, &mode);
+            }
             return window;
         }
 
@@ -136,35 +158,35 @@ namespace kit2d::platform {
 
         std::optional<kit2d::ControllerButton> controllerButtonFromSdl(Uint8 button) {
             switch (button) {
-            case SDL_CONTROLLER_BUTTON_A:
+            case SDL_GAMEPAD_BUTTON_SOUTH:
                 return kit2d::ControllerButton::A;
-            case SDL_CONTROLLER_BUTTON_B:
+            case SDL_GAMEPAD_BUTTON_EAST:
                 return kit2d::ControllerButton::B;
-            case SDL_CONTROLLER_BUTTON_X:
+            case SDL_GAMEPAD_BUTTON_WEST:
                 return kit2d::ControllerButton::X;
-            case SDL_CONTROLLER_BUTTON_Y:
+            case SDL_GAMEPAD_BUTTON_NORTH:
                 return kit2d::ControllerButton::Y;
-            case SDL_CONTROLLER_BUTTON_BACK:
+            case SDL_GAMEPAD_BUTTON_BACK:
                 return kit2d::ControllerButton::Back;
-            case SDL_CONTROLLER_BUTTON_GUIDE:
+            case SDL_GAMEPAD_BUTTON_GUIDE:
                 return kit2d::ControllerButton::Guide;
-            case SDL_CONTROLLER_BUTTON_START:
+            case SDL_GAMEPAD_BUTTON_START:
                 return kit2d::ControllerButton::Start;
-            case SDL_CONTROLLER_BUTTON_LEFTSTICK:
+            case SDL_GAMEPAD_BUTTON_LEFT_STICK:
                 return kit2d::ControllerButton::LeftStick;
-            case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
+            case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
                 return kit2d::ControllerButton::RightStick;
-            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
                 return kit2d::ControllerButton::LeftShoulder;
-            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
                 return kit2d::ControllerButton::RightShoulder;
-            case SDL_CONTROLLER_BUTTON_DPAD_UP:
+            case SDL_GAMEPAD_BUTTON_DPAD_UP:
                 return kit2d::ControllerButton::DPadUp;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
                 return kit2d::ControllerButton::DPadDown;
-            case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
                 return kit2d::ControllerButton::DPadLeft;
-            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
                 return kit2d::ControllerButton::DPadRight;
             default:
                 return std::nullopt;
@@ -187,13 +209,13 @@ namespace kit2d::platform {
             bool pollInput(InputWriter& input) override;
 
         private:
-            void openController(int deviceIndex, InputWriter& input);
-            void closeController(int instanceId, InputWriter& input);
-            std::size_t controllerIndex(int instanceId) const;
+            void openController(SDL_JoystickID instanceId, InputWriter& input);
+            void closeController(SDL_JoystickID instanceId, InputWriter& input);
+            std::size_t controllerIndex(SDL_JoystickID instanceId) const;
 
             std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window;
             SdlRenderDevice renderer;
-            std::array<SDL_GameController*, Input::maxControllers> controllers {};
+            std::array<SDL_Gamepad*, Input::maxControllers> controllers {};
         };
 
         SdlDisplay::SdlDisplay(
@@ -203,20 +225,24 @@ namespace kit2d::platform {
             InputWriter& input
         )
             : window(createWindow(title, bounds, flags), SDL_DestroyWindow),
-              renderer(SDL_CreateRenderer(window.get(), -1, SDL_RENDERER_ACCELERATED)) {
-            for (int index = 0; index < SDL_NumJoysticks(); ++index)
-                openController(index, input);
+              renderer(SDL_CreateRenderer(window.get(), nullptr)) {
+            int count = 0;
+            const std::unique_ptr<SDL_JoystickID, decltype(&SDL_free)> gamepads {
+                SDL_GetGamepads(&count), SDL_free
+            };
+            for (int index = 0; index < count; ++index)
+                openController(gamepads.get()[index], input);
         }
 
         SdlDisplay::~SdlDisplay() {
             for (auto* controller : controllers) {
                 if (controller)
-                    SDL_GameControllerClose(controller);
+                    SDL_CloseGamepad(controller);
             }
         }
 
         Rect SdlDisplay::getBounds() const {
-            Rect bounds;
+            Rect bounds {};
             SDL_GetWindowPosition(window.get(), &bounds.x, &bounds.y);
             SDL_GetWindowSize(window.get(), &bounds.width, &bounds.height);
             return bounds;
@@ -226,13 +252,10 @@ namespace kit2d::platform {
             return renderer;
         }
 
-        void SdlDisplay::openController(int deviceIndex, InputWriter& input) {
-            if (!SDL_IsGameController(deviceIndex))
+        void SdlDisplay::openController(SDL_JoystickID instanceId, InputWriter& input) {
+            if (controllerIndex(instanceId) != controllers.size())
                 return;
-            const auto instanceId = SDL_JoystickGetDeviceInstanceID(deviceIndex);
-            if (instanceId < 0 || controllerIndex(instanceId) != controllers.size())
-                return;
-            SDL_GameController* controller = SDL_GameControllerOpen(deviceIndex);
+            auto* controller = SDL_OpenGamepad(instanceId);
             if (!controller)
                 return;
             for (std::size_t index = 0; index < controllers.size(); ++index) {
@@ -242,23 +265,22 @@ namespace kit2d::platform {
                     return;
                 }
             }
-            SDL_GameControllerClose(controller);
+            SDL_CloseGamepad(controller);
         }
 
-        void SdlDisplay::closeController(int instanceId, InputWriter& input) {
+        void SdlDisplay::closeController(SDL_JoystickID instanceId, InputWriter& input) {
             const auto index = controllerIndex(instanceId);
             if (index == controllers.size())
                 return;
-            SDL_GameControllerClose(controllers[index]);
+            SDL_CloseGamepad(controllers[index]);
             controllers[index] = nullptr;
             input.setControllerConnected(index, false);
         }
 
-        std::size_t SdlDisplay::controllerIndex(int instanceId) const {
+        std::size_t SdlDisplay::controllerIndex(SDL_JoystickID instanceId) const {
             for (std::size_t index = 0; index < controllers.size(); ++index) {
                 auto* controller = controllers[index];
-                if (controller &&
-                    SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == instanceId)
+                if (controller && SDL_GetGamepadID(controller) == instanceId)
                     return index;
             }
             return controllers.size();
@@ -267,38 +289,40 @@ namespace kit2d::platform {
         bool SdlDisplay::pollInput(InputWriter& input) {
             SDL_Event event;
             bool keepRunning = true;
-            while (SDL_PollEvent(&event) != 0) {
+            while (SDL_PollEvent(&event)) {
                 switch (event.type) {
-                case SDL_QUIT:
+                case SDL_EVENT_QUIT:
                     keepRunning = false;
                     break;
-                case SDL_KEYDOWN:
-                    input.setKeyPressed(
-                        keyFromScancode(event.key.keysym.scancode), true, event.key.repeat != 0
-                    );
+                case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                    if (event.window.windowID == SDL_GetWindowID(window.get()))
+                        keepRunning = false;
                     break;
-                case SDL_KEYUP:
-                    input.setKeyPressed(keyFromScancode(event.key.keysym.scancode), false);
+                case SDL_EVENT_KEY_DOWN:
+                case SDL_EVENT_KEY_UP:
+                    input.setKeyPressed(keyFromScancode(event.key.scancode),
+                        event.type == SDL_EVENT_KEY_DOWN, event.key.repeat);
                     break;
-                case SDL_MOUSEMOTION:
-                    input.moveMouse(
-                        event.motion.x, event.motion.y, event.motion.xrel, event.motion.yrel
-                    );
+                case SDL_EVENT_MOUSE_MOTION:
+                    input.moveMouse(static_cast<int>(event.motion.x), static_cast<int>(event.motion.y),
+                        static_cast<int>(event.motion.xrel), static_cast<int>(event.motion.yrel));
                     break;
-                case SDL_MOUSEBUTTONDOWN:
-                case SDL_MOUSEBUTTONUP: {
-                    input.moveMouse(event.button.x, event.button.y, 0, 0);
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                case SDL_EVENT_MOUSE_BUTTON_UP: {
+                    input.moveMouse(static_cast<int>(event.button.x),
+                        static_cast<int>(event.button.y), 0, 0);
                     const auto button = mouseButtonFromSdl(event.button.button);
                     if (button)
-                        input.setMousePressed(*button, event.type == SDL_MOUSEBUTTONDOWN);
+                        input.setMousePressed(*button, event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                     break;
                 }
-                case SDL_MOUSEWHEEL:
-                    input.scrollMouse(event.wheel.x, event.wheel.y);
+                case SDL_EVENT_MOUSE_WHEEL:
+                    input.scrollMouse(event.wheel.integer_x, event.wheel.integer_y);
                     break;
-                case SDL_FINGERDOWN:
-                case SDL_FINGERMOTION:
-                case SDL_FINGERUP: {
+                case SDL_EVENT_FINGER_DOWN:
+                case SDL_EVENT_FINGER_MOTION:
+                case SDL_EVENT_FINGER_UP:
+                case SDL_EVENT_FINGER_CANCELED: {
                     int width = 0;
                     int height = 0;
                     SDL_GetWindowSize(window.get(), &width, &height);
@@ -306,33 +330,33 @@ namespace kit2d::platform {
                     const int y = static_cast<int>(event.tfinger.y * height);
                     const int deltaX = static_cast<int>(event.tfinger.dx * width);
                     const int deltaY = static_cast<int>(event.tfinger.dy * height);
-                    if (event.type == SDL_FINGERDOWN)
-                        input.touchDown(event.tfinger.fingerId, x, y);
-                    else if (event.type == SDL_FINGERMOTION)
-                        input.touchMove(event.tfinger.fingerId, x, y, deltaX, deltaY);
+                    if (event.type == SDL_EVENT_FINGER_DOWN)
+                        input.touchDown(event.tfinger.fingerID, x, y);
+                    else if (event.type == SDL_EVENT_FINGER_MOTION)
+                        input.touchMove(event.tfinger.fingerID, x, y, deltaX, deltaY);
                     else
-                        input.touchUp(event.tfinger.fingerId, x, y, deltaX, deltaY);
+                        input.touchUp(event.tfinger.fingerID, x, y, deltaX, deltaY);
                     break;
                 }
-                case SDL_CONTROLLERDEVICEADDED:
-                    openController(event.cdevice.which, input);
+                case SDL_EVENT_GAMEPAD_ADDED:
+                    openController(event.gdevice.which, input);
                     break;
-                case SDL_CONTROLLERDEVICEREMOVED:
-                    closeController(event.cdevice.which, input);
+                case SDL_EVENT_GAMEPAD_REMOVED:
+                    closeController(event.gdevice.which, input);
                     break;
-                case SDL_CONTROLLERBUTTONDOWN:
-                case SDL_CONTROLLERBUTTONUP: {
-                    const auto index = controllerIndex(event.cbutton.which);
-                    const auto button = controllerButtonFromSdl(event.cbutton.button);
+                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+                    const auto index = controllerIndex(event.gbutton.which);
+                    const auto button = controllerButtonFromSdl(event.gbutton.button);
                     if (index != controllers.size() && button) {
                         input.setControllerPressed(
-                            index, *button, event.type == SDL_CONTROLLERBUTTONDOWN
+                            index, *button, event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
                         );
                     }
                     break;
                 }
-                case SDL_WINDOWEVENT:
-                    if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                case SDL_EVENT_WINDOW_FOCUS_LOST:
+                    if (event.window.windowID == SDL_GetWindowID(window.get()))
                         input.reset();
                     break;
                 default:
@@ -345,18 +369,16 @@ namespace kit2d::platform {
     }
 
     void initialize(std::uint32_t flags) {
-        const FlagMapping mapping[] {
-            { Flags::INIT_TIMER, SDL_INIT_TIMER },
+        const FlagMapping<SDL_InitFlags> mapping[] {
             { Flags::INIT_AUDIO, SDL_INIT_AUDIO },
             { Flags::INIT_VIDEO, SDL_INIT_VIDEO },
             { Flags::INIT_JOYSTICK, SDL_INIT_JOYSTICK },
             { Flags::INIT_HAPTIC, SDL_INIT_HAPTIC },
-            { Flags::INIT_GAMECONTROLLER, SDL_INIT_GAMECONTROLLER },
+            { Flags::INIT_GAMECONTROLLER, SDL_INIT_GAMEPAD },
             { Flags::INIT_EVENTS, SDL_INIT_EVENTS },
-            { Flags::INIT_NOPARACHUTE, SDL_INIT_NOPARACHUTE },
         };
         SDL_SetMainReady();
-        if (SDL_Init(translateFlags(flags, mapping)) != 0)
+        if (!SDL_Init(translateFlags(flags, mapping)))
             throw Err { SDL_GetError() };
     }
 
@@ -373,12 +395,22 @@ namespace kit2d::platform {
     }
 
     int countDisplays() {
-        return SDL_GetNumVideoDisplays();
+        int count = 0;
+        SDL_free(SDL_GetDisplays(&count));
+        return count;
     }
 
     Rect getDisplayBounds(int displayIndex) {
+        int count = 0;
+        const std::unique_ptr<SDL_DisplayID, decltype(&SDL_free)> displays {
+            SDL_GetDisplays(&count), SDL_free
+        };
+        if (!displays)
+            throw Err { SDL_GetError() };
+        if (displayIndex < 0 || displayIndex >= count)
+            throw Err { "Display index out of range" };
         SDL_Rect rect;
-        if (SDL_GetDisplayBounds(displayIndex, &rect) != 0)
+        if (!SDL_GetDisplayBounds(displays.get()[displayIndex], &rect))
             throw Err { SDL_GetError() };
         return { rect.x, rect.y, rect.w, rect.h };
     }

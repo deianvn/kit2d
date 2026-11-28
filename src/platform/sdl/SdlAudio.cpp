@@ -1,8 +1,10 @@
 #include "kit2d/core/Audio.hpp"
+#include "SdlAudioFormat.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL_init.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <vector>
@@ -14,17 +16,18 @@ namespace {
             throw std::invalid_argument { "Audio volume must be between zero and one" };
     }
 
-    class DeviceLock {
+    class StreamLock {
     public:
-        explicit DeviceLock(SDL_AudioDeviceID device) : device(device) {
-            SDL_LockAudioDevice(device);
+        explicit StreamLock(SDL_AudioStream* stream) : stream(stream) {
+            if (!SDL_LockAudioStream(stream))
+                throw std::runtime_error { SDL_GetError() };
         }
-        ~DeviceLock() {
-            SDL_UnlockAudioDevice(device);
+        ~StreamLock() {
+            SDL_UnlockAudioStream(stream);
         }
 
     private:
-        SDL_AudioDeviceID device;
+        SDL_AudioStream* stream;
     };
 
 }
@@ -41,29 +44,48 @@ namespace kit2d {
             bool paused { false };
         };
 
-        SDL_AudioDeviceID device { 0 };
+        SDL_AudioStream* stream { nullptr };
         Playback nextId { 1 };
         float volume { 1.0f };
         std::vector<Voice> voices;
 
-        static void mix(void* userdata, Uint8* stream, int length) {
+        static void SDLCALL feed(void* userdata, SDL_AudioStream* stream, int additionalBytes, int) {
+            if (additionalBytes <= 0)
+                return;
+
             auto& self = *static_cast<Impl*>(userdata);
-            auto* output = reinterpret_cast<float*>(stream);
-            const int count = length / sizeof(float);
-            std::fill(output, output + count, 0.0f);
-            for (auto& voice : self.voices) {
+            constexpr std::size_t channels = platform::audioFormat.channels;
+            constexpr std::size_t frameBytes = channels * sizeof(float);
+            constexpr std::size_t blockFrames = 1024;
+            std::array<float, blockFrames * channels> samples;
+            auto framesRemaining = (static_cast<std::size_t>(additionalBytes) + frameBytes - 1) /
+                frameBytes;
+
+            while (framesRemaining > 0) {
+                const auto frames = std::min(framesRemaining, blockFrames);
+                self.mix(samples.data(), frames * channels);
+                if (!SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(frames * frameBytes)))
+                    return;
+                framesRemaining -= frames;
+            }
+        }
+
+        void mix(float* output, std::size_t count) {
+            std::fill_n(output, count, 0.0f);
+            for (auto& voice : voices) {
                 if (voice.paused)
                     continue;
-                for (int i = 0; i < count; ++i) {
+                const float gain = voice.volume * volume;
+                for (std::size_t i = 0; i < count; ++i) {
                     if (voice.offset == voice.samples->size()) {
                         if (!voice.loop)
                             break;
                         voice.offset = 0;
                     }
-                    output[i] += (*voice.samples)[voice.offset++] * voice.volume * self.volume;
+                    output[i] += (*voice.samples)[voice.offset++] * gain;
                 }
             }
-            for (int i = 0; i < count; ++i)
+            for (std::size_t i = 0; i < count; ++i)
                 output[i] = std::clamp(output[i], -1.0f, 1.0f);
         }
 
@@ -75,26 +97,22 @@ namespace kit2d {
     };
 
     Audio::Audio() : impl(std::make_unique<Impl>()) {
-        if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+        if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
             throw std::runtime_error { SDL_GetError() };
-        SDL_AudioSpec spec {};
-        spec.freq = 48000;
-        spec.format = AUDIO_F32SYS;
-        spec.channels = 2;
-        spec.samples = 1024;
-        spec.callback = Impl::mix;
-        spec.userdata = impl.get();
-        impl->device = SDL_OpenAudioDevice(nullptr, 0, &spec, nullptr, 0);
-        if (!impl->device) {
+        impl->stream = SDL_OpenAudioDeviceStream(
+            SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &platform::audioFormat, Impl::feed, impl.get()
+        );
+        if (!impl->stream || !SDL_ResumeAudioStreamDevice(impl->stream)) {
             const std::runtime_error error { SDL_GetError() };
+            if (impl->stream)
+                SDL_DestroyAudioStream(impl->stream);
             SDL_QuitSubSystem(SDL_INIT_AUDIO);
             throw error;
         }
-        SDL_PauseAudioDevice(impl->device, 0);
     }
 
     Audio::~Audio() {
-        SDL_CloseAudioDevice(impl->device);
+        SDL_DestroyAudioStream(impl->stream);
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 
@@ -106,7 +124,7 @@ namespace kit2d {
         validateVolume(volume);
         if (!sound.samples)
             throw std::logic_error { "Load a sound before playing it" };
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         impl->prune();
         const Playback id = impl->nextId++;
         impl->voices.push_back({ id, sound.samples, 0, volume, loop, false });
@@ -114,7 +132,7 @@ namespace kit2d {
     }
 
     void Audio::pause(Playback playback) {
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         for (auto& voice : impl->voices) {
             if (voice.id == playback)
                 voice.paused = true;
@@ -122,7 +140,7 @@ namespace kit2d {
     }
 
     void Audio::resume(Playback playback) {
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         for (auto& voice : impl->voices) {
             if (voice.id == playback)
                 voice.paused = false;
@@ -130,14 +148,14 @@ namespace kit2d {
     }
 
     void Audio::stop(Playback playback) {
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         impl->voices.erase(std::remove_if(impl->voices.begin(), impl->voices.end(),
             [playback](const Impl::Voice& voice) { return voice.id == playback; }),
             impl->voices.end());
     }
 
     bool Audio::isPlaying(Playback playback) const {
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         for (const auto& voice : impl->voices) {
             if (voice.id == playback)
                 return !voice.paused && (voice.loop || voice.offset < voice.samples->size());
@@ -146,13 +164,13 @@ namespace kit2d {
     }
 
     void Audio::stopAll() {
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         impl->voices.clear();
     }
 
     void Audio::setVolume(float volume) {
         validateVolume(volume);
-        const DeviceLock lock { impl->device };
+        const StreamLock lock { impl->stream };
         impl->volume = volume;
     }
 

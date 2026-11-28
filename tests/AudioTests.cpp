@@ -44,7 +44,7 @@ namespace {
 
 int main() {
     try {
-        SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         kit2d::Kit kit { 0 };
         WaveFile file;
         kit2d::Audio audio;

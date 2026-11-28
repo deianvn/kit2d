@@ -5,7 +5,7 @@
 #include "../src/core/Context.hpp"
 #include "../src/platform/sdl/SdlRenderDevice.hpp"
 
-#include <array>
+#include <SDL3/SDL_main.h>
 #include <memory>
 #include <stdexcept>
 
@@ -29,7 +29,7 @@ namespace test {
         struct SDLGuard {
             SDLGuard() {
                 SDL_SetMainReady();
-                if (SDL_Init(0) != 0)
+                if (!SDL_Init(0))
                     throw kit2d::Err { SDL_GetError() };
             }
             ~SDLGuard() {
@@ -40,9 +40,7 @@ namespace test {
 
     public:
         RenderFixture(int width, int height) {
-            surface.reset(
-                SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32)
-            );
+            surface.reset(SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32));
             if (!surface)
                 throw kit2d::Err { SDL_GetError() };
             device = std::make_unique<kit2d::platform::SdlRenderDevice>(
@@ -64,16 +62,18 @@ namespace test {
 
         SDL_Color pixel(int x, int y) const {
             const SDL_Rect rect { x, y, 1, 1 };
-            std::array<Uint8, 4> rgba {};
-            if (SDL_RenderReadPixels(
-                    device->nativeRenderer(), &rect, SDL_PIXELFORMAT_RGBA32, rgba.data(), 4
-                ) != 0)
+            const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> sample {
+                SDL_RenderReadPixels(device->nativeRenderer(), &rect), SDL_DestroySurface
+            };
+            SDL_Color rgba {};
+            if (!sample || !SDL_ReadSurfacePixel(sample.get(), 0, 0, &rgba.r, &rgba.g, &rgba.b,
+                    &rgba.a))
                 throw kit2d::Err { SDL_GetError() };
-            return SDL_Color { rgba[0], rgba[1], rgba[2], rgba[3] };
+            return rgba;
         }
 
-        std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)> surface { nullptr,
-            SDL_FreeSurface };
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface { nullptr,
+            SDL_DestroySurface };
         std::unique_ptr<kit2d::platform::SdlRenderDevice> device;
         kit2d::Graphics graphics;
     };

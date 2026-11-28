@@ -1,8 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
-project(kit2d)
+project(kit2d VERSION 0.2.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake-modules/")
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -23,7 +22,7 @@ else()
 endif()
 option(KIT2D_ASYNC_ASSETS "Enable threaded asset loading" ${kit2d_desktop})
 option(KIT2D_BUILD_ATLAS "Build the atlas host tool" ${kit2d_desktop})
-option(KIT2D_BUILD_COLLISION_EDITOR "Build the SDL2 collision editor" ${kit2d_desktop})
+option(KIT2D_BUILD_COLLISION_EDITOR "Build the SDL3 collision editor" ${kit2d_desktop})
 
 file(GLOB CORE_SOURCE_FILES "src/core/*.cpp")
 file(GLOB SPRITE_SOURCE_FILES "src/sprite/*.cpp")
@@ -31,15 +30,19 @@ file(GLOB SCENE_SOURCE_FILES "src/scene/*.cpp")
 
 if(kit2d_desktop)
     add_library(kit2d ${CORE_SOURCE_FILES})
-    find_package(SDL2 2.0.18 REQUIRED CONFIG)
-    find_package(SDL2_image REQUIRED CONFIG)
+    if(NOT TARGET SDL3::SDL3)
+        find_package(SDL3 3.2.12 REQUIRED CONFIG)
+    endif()
+    if(NOT TARGET SDL3_image::SDL3_image)
+        find_package(SDL3_image REQUIRED CONFIG)
+    endif()
     target_sources(kit2d PRIVATE
         src/platform/sdl/SdlAudio.cpp
         src/platform/sdl/SdlPlatform.cpp
         src/platform/sdl/SdlRenderDevice.cpp
         src/platform/sdl/SdlSound.cpp
     )
-    target_link_libraries(kit2d PRIVATE SDL2::SDL2 SDL2_image::SDL2_image)
+    target_link_libraries(kit2d PRIVATE SDL3::SDL3 SDL3_image::SDL3_image)
     target_compile_definitions(kit2d PRIVATE SDL_MAIN_HANDLED)
 else()
     # The game or test executable supplies the backend when it links these archives.
@@ -90,7 +93,7 @@ endif()
 if(BUILD_TESTING AND kit2d_desktop)
     function(add_desktop_test target name)
         add_executable(${target} ${ARGN})
-        target_link_libraries(${target} PRIVATE kit2d-scene SDL2::SDL2)
+        target_link_libraries(${target} PRIVATE kit2d-scene SDL3::SDL3)
         target_compile_definitions(${target} PRIVATE SDL_MAIN_HANDLED)
         add_test(NAME ${name} COMMAND ${target})
     endfunction()

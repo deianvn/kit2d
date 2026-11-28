@@ -1,7 +1,7 @@
 #include "SdlRenderDevice.hpp"
 #include "kit2d/core/Err.hpp"
 
-#include <SDL_image.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <string>
 #include <utility>
@@ -31,13 +31,14 @@ namespace kit2d::platform {
             std::weak_ptr<SDL_Renderer> renderer;
         };
 
-        void checkSdl(int result) {
-            if (result != 0)
+        void checkSdl(bool success) {
+            if (!success)
                 throw Err { SDL_GetError() };
         }
 
-        SDL_Rect nativeRect(const Rect& rect) {
-            return { rect.x, rect.y, rect.width, rect.height };
+        SDL_FRect renderRect(const Rect& rect) {
+            return { static_cast<float>(rect.x), static_cast<float>(rect.y),
+                static_cast<float>(rect.width), static_cast<float>(rect.height) };
         }
 
     }
@@ -62,9 +63,9 @@ namespace kit2d::platform {
     std::unique_ptr<TextureResource> SdlRenderDevice::loadTexture(const char* path) {
         NativeTexture texture { IMG_LoadTexture(renderer.get(), path), SDL_DestroyTexture };
         if (!texture)
-            throw Err { IMG_GetError() };
-        Point size;
-        checkSdl(SDL_QueryTexture(texture.get(), nullptr, nullptr, &size.x, &size.y));
+            throw Err { SDL_GetError() };
+        checkSdl(SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_NEAREST));
+        const Point size { texture->w, texture->h };
         return std::make_unique<SdlTexture>(size, std::move(texture), renderer);
     }
 
@@ -105,11 +106,11 @@ namespace kit2d::platform {
 
     void SdlRenderDevice::setClipRect(const Rect* rect) {
         if (!rect) {
-            checkSdl(SDL_RenderSetClipRect(renderer.get(), nullptr));
+            checkSdl(SDL_SetRenderClipRect(renderer.get(), nullptr));
             return;
         }
-        const auto clip = nativeRect(*rect);
-        checkSdl(SDL_RenderSetClipRect(renderer.get(), &clip));
+        const SDL_Rect clip { rect->x, rect->y, rect->width, rect->height };
+        checkSdl(SDL_SetRenderClipRect(renderer.get(), &clip));
     }
 
     void SdlRenderDevice::setColor(Color color) {
@@ -118,7 +119,7 @@ namespace kit2d::platform {
 
     Point SdlRenderDevice::getOutputSize() const {
         Point size;
-        checkSdl(SDL_GetRendererOutputSize(renderer.get(), &size.x, &size.y));
+        checkSdl(SDL_GetCurrentRenderOutputSize(renderer.get(), &size.x, &size.y));
         return size;
     }
 
@@ -131,9 +132,9 @@ namespace kit2d::platform {
         const Rect& source,
         const Rect& destination
     ) {
-        const auto src = nativeRect(source);
-        const auto dst = nativeRect(destination);
-        checkSdl(SDL_RenderCopy(renderer.get(), nativeTexture(texture), &src, &dst));
+        const auto src = renderRect(source);
+        const auto dst = renderRect(destination);
+        checkSdl(SDL_RenderTexture(renderer.get(), nativeTexture(texture), &src, &dst));
     }
 
     void SdlRenderDevice::drawGeometry(
@@ -151,7 +152,8 @@ namespace kit2d::platform {
         for (int i = 0; i < vertexCount; ++i) {
             const auto& vertex = vertices[i];
             const auto& color = vertex.color;
-            nativeVertices[i] = { { vertex.x, vertex.y }, { color.r, color.g, color.b, color.a },
+            nativeVertices[i] = { { vertex.x, vertex.y },
+                { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f },
                 { vertex.u, vertex.v } };
         }
 
@@ -159,11 +161,11 @@ namespace kit2d::platform {
         checkSdl(SDL_GetTextureBlendMode(native, &previousBlendMode));
         const auto mode = blendMode == BlendMode::Alpha ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE;
         checkSdl(SDL_SetTextureBlendMode(native, mode));
-        if (SDL_RenderGeometry(
+        if (!SDL_RenderGeometry(
                 renderer.get(), native, nativeVertices.data(), vertexCount, indices, indexCount
-            ) != 0) {
+            )) {
             const Err error { SDL_GetError() };
-            if (SDL_SetTextureBlendMode(native, previousBlendMode) != 0) {
+            if (!SDL_SetTextureBlendMode(native, previousBlendMode)) {
                 throw Err { std::string(error.what()) +
                     "; restoring texture blending failed: " + SDL_GetError() };
             }
@@ -173,7 +175,7 @@ namespace kit2d::platform {
     }
 
     void SdlRenderDevice::drawPoint(int x, int y) {
-        checkSdl(SDL_RenderDrawPoint(renderer.get(), x, y));
+        checkSdl(SDL_RenderPoint(renderer.get(), x, y));
     }
 
     void SdlRenderDevice::drawLine(
@@ -182,21 +184,21 @@ namespace kit2d::platform {
         int x2,
         int y2
     ) {
-        checkSdl(SDL_RenderDrawLine(renderer.get(), x1, y1, x2, y2));
+        checkSdl(SDL_RenderLine(renderer.get(), x1, y1, x2, y2));
     }
 
     void SdlRenderDevice::drawRect(const Rect& rect) {
-        const auto native = nativeRect(rect);
-        checkSdl(SDL_RenderDrawRect(renderer.get(), &native));
+        const auto native = renderRect(rect);
+        checkSdl(SDL_RenderRect(renderer.get(), &native));
     }
 
     void SdlRenderDevice::fillRect(const Rect& rect) {
-        const auto native = nativeRect(rect);
+        const auto native = renderRect(rect);
         checkSdl(SDL_RenderFillRect(renderer.get(), &native));
     }
 
     void SdlRenderDevice::present() {
-        SDL_RenderPresent(renderer.get());
+        checkSdl(SDL_RenderPresent(renderer.get()));
     }
 
 }

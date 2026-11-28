@@ -6,7 +6,7 @@ and override individual layers on specific frames.
 
 ## Build and launch
 
-The editor uses a C++17 compiler, CMake, SDL2 2.0.18 or newer, and SDL2_image.
+The editor uses a C++17 compiler, CMake, SDL3 3.2.12 or newer, and SDL3_image.
 Run these commands from the Kit2D repository root.
 
 ```sh

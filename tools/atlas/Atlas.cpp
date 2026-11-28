@@ -1,5 +1,6 @@
-#include <SDL.h>
-#include <SDL_image.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <algorithm>
 #include <charconv>
@@ -21,7 +22,7 @@
 namespace {
 
     namespace fs = std::filesystem;
-    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
+    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 
     constexpr std::string_view usage =
         "Usage: atlas size=WIDTH:HEIGHT [output=DIRECTORY] [--] INPUT...\n"
@@ -40,7 +41,7 @@ namespace {
         fs::path file;
         std::string name;
         std::optional<int> frame;
-        Surface image { nullptr, SDL_FreeSurface };
+        Surface image { nullptr, SDL_DestroySurface };
         std::size_t page { 0 };
         SDL_Rect rect {};
     };
@@ -179,15 +180,17 @@ namespace {
         int pageWidth,
         int pageHeight
     ) {
-        const Surface source { IMG_Load(sprite.file.u8string().c_str()), SDL_FreeSurface };
+        // Use the stream decoders to retain the original RGBA values when loading PNGs.
+        auto* input = SDL_IOFromFile(sprite.file.u8string().c_str(), "rb");
+        const Surface source { input ? IMG_Load_IO(input, true) : nullptr, SDL_DestroySurface };
         if (!source)
             throw error("Cannot load", sprite.file);
         if (source->w <= 0 || source->h <= 0 || source->w > pageWidth || source->h > pageHeight) {
             throw std::runtime_error { "Image does not fit a page: " + sprite.file.u8string() +
                 " (" + std::to_string(source->w) + "x" + std::to_string(source->h) + ")" };
         }
-        sprite.image.reset(SDL_ConvertSurfaceFormat(source.get(), SDL_PIXELFORMAT_RGBA32, 0));
-        if (!sprite.image || SDL_SetSurfaceBlendMode(sprite.image.get(), SDL_BLENDMODE_NONE) < 0)
+        sprite.image.reset(SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32));
+        if (!sprite.image || !SDL_SetSurfaceBlendMode(sprite.image.get(), SDL_BLENDMODE_NONE))
             throw error("Cannot convert", sprite.file);
     }
 
@@ -199,7 +202,7 @@ namespace {
     void carve(Page& page, const SDL_Rect& used) {
         std::vector<SDL_Rect> remaining;
         for (const auto& space : page.free) {
-            if (!SDL_HasIntersection(&space, &used)) {
+            if (!SDL_HasRectIntersection(&space, &used)) {
                 remaining.push_back(space);
                 continue;
             }
@@ -334,20 +337,18 @@ namespace {
         const Options& options
     ) {
         const Surface surface {
-            SDL_CreateRGBSurfaceWithFormat(
-                0, options.width, options.height, 32, SDL_PIXELFORMAT_RGBA32
-            ),
-            SDL_FreeSurface
+            SDL_CreateSurface(options.width, options.height, SDL_PIXELFORMAT_RGBA32),
+            SDL_DestroySurface
         };
-        if (!surface || SDL_FillRect(surface.get(), nullptr, 0) < 0)
+        if (!surface || !SDL_ClearSurface(surface.get(), 0, 0, 0, 0))
             throw error("Cannot create page", file);
         for (const auto index : page.sprites) {
             const auto& sprite = sprites[index];
             auto destination = sprite.rect;
-            if (SDL_BlitSurface(sprite.image.get(), nullptr, surface.get(), &destination) < 0)
+            if (!SDL_BlitSurface(sprite.image.get(), nullptr, surface.get(), &destination))
                 throw error("Cannot copy", sprite.file);
         }
-        if (IMG_SavePNG(surface.get(), file.u8string().c_str()) != 0)
+        if (!IMG_SavePNG(surface.get(), file.u8string().c_str()))
             throw error("Cannot save", file);
     }
 
@@ -405,7 +406,6 @@ namespace {
 
     struct ImageRuntime {
         ~ImageRuntime() {
-            IMG_Quit();
             SDL_Quit();
         }
     };
@@ -414,12 +414,8 @@ namespace {
         const ImageRuntime runtime;
         auto sprites = collectSprites(options.inputs);
         SDL_SetMainReady();
-        if (SDL_Init(0) < 0)
+        if (!SDL_Init(0))
             throw std::runtime_error { SDL_GetError() };
-        if ((IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG) & IMG_INIT_PNG) == 0)
-            throw std::runtime_error {
-                "Cannot initialize PNG support: " + std::string(IMG_GetError())
-            };
 
         for (auto& sprite : sprites)
             loadImage(sprite, options.width, options.height);

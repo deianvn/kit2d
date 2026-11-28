@@ -257,7 +257,7 @@ namespace collision_editor {
         knots.clear();
         pixelDraft = {};
         overlaysDirty = true;
-        SDL_CaptureMouse(SDL_FALSE);
+        SDL_CaptureMouse(false);
     }
 
     Mask& Editor::selection() {
@@ -421,53 +421,53 @@ namespace collision_editor {
                 resetGesture();
                 status = error.what();
             }
-            if (running && (event.type != SDL_MOUSEMOTION || !SDL_HasEvent(SDL_MOUSEMOTION)))
+            if (running && (event.type != SDL_EVENT_MOUSE_MOTION || !SDL_HasEvent(SDL_EVENT_MOUSE_MOTION)))
                 draw();
         }
     }
 
     void Editor::handle(const SDL_Event& event) {
         switch (event.type) {
-        case SDL_QUIT:
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             requestQuit();
             break;
-        case SDL_WINDOWEVENT:
-            if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
-                if (fitOnResize)
-                    fit();
-                scrollFrames(0);
-            }
-            if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-                resetGesture();
-                overlaysDirty = true;
-            }
+        case SDL_EVENT_WINDOW_RESIZED:
+            if (fitOnResize)
+                fit();
+            scrollFrames(0);
             break;
-        case SDL_KEYDOWN:
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            resetGesture();
+            overlaysDirty = true;
+            break;
+        case SDL_EVENT_KEY_DOWN:
             if (!event.key.repeat)
-                key(event.key.keysym.sym, static_cast<SDL_Keymod>(event.key.keysym.mod));
+                key(event.key.key, event.key.mod);
             break;
-        case SDL_TEXTINPUT:
-            if (dialog != Dialog::None && dialog != Dialog::Quit)
+        case SDL_EVENT_TEXT_INPUT:
+            if (event.text.text && dialog != Dialog::None && dialog != Dialog::Quit)
                 typePath(event.text.text);
             break;
-        case SDL_MOUSEBUTTONDOWN: mouseDown(event.button); break;
-        case SDL_MOUSEBUTTONUP: mouseUp(event.button); break;
-        case SDL_MOUSEMOTION: mouseMove(event.motion); break;
-        case SDL_MOUSEWHEEL: wheel(event.wheel); break;
-        case SDL_DROPBEGIN:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: mouseDown(event.button); break;
+        case SDL_EVENT_MOUSE_BUTTON_UP: mouseUp(event.button); break;
+        case SDL_EVENT_MOUSE_MOTION: mouseMove(event.motion); break;
+        case SDL_EVENT_MOUSE_WHEEL: wheel(event.wheel); break;
+        case SDL_EVENT_DROP_BEGIN:
             acceptingDrops = true;
             droppedPaths.clear();
             break;
-        case SDL_DROPFILE: {
-            std::unique_ptr<char, decltype(&SDL_free)> path { event.drop.file, SDL_free };
-            droppedPaths.push_back(fs::u8path(path.get()));
-            if (!acceptingDrops)
-                loadDroppedPaths();
+        case SDL_EVENT_DROP_FILE:
+            if (event.drop.data) {
+                droppedPaths.push_back(fs::u8path(event.drop.data));
+                if (!acceptingDrops)
+                    loadDroppedPaths();
+            }
             break;
-        }
-        case SDL_DROPCOMPLETE:
+        case SDL_EVENT_DROP_COMPLETE:
             acceptingDrops = false;
             loadDroppedPaths();
+            break;
             break;
         default:
             break;
@@ -475,16 +475,16 @@ namespace collision_editor {
     }
 
     void Editor::key(SDL_Keycode code, SDL_Keymod modifiers) {
-        const bool shortcut = (modifiers & (KMOD_CTRL | KMOD_GUI)) != 0;
+        const bool shortcut = (modifiers & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0;
         if (dialog != Dialog::None) {
             if (code == SDLK_ESCAPE)
                 closeDialog();
             else if (code == SDLK_RETURN || code == SDLK_KP_ENTER)
                 submitDialog();
             else if (dialog != Dialog::Quit) {
-                if (shortcut && code == SDLK_a)
+                if (shortcut && code == SDLK_A)
                     selectPath = true;
-                if (shortcut && code == SDLK_v && SDL_HasClipboardText()) {
+                if (shortcut && code == SDLK_V && SDL_HasClipboardText()) {
                     std::unique_ptr<char, decltype(&SDL_free)> data { SDL_GetClipboardText(), SDL_free };
                     if (data)
                         typePath(data.get());
@@ -505,17 +505,17 @@ namespace collision_editor {
         }
 
         if (shortcut) {
-            if (code == SDLK_s) {
-                if (masksPath.empty() || (modifiers & KMOD_SHIFT))
+            if (code == SDLK_S) {
+                if (masksPath.empty() || (modifiers & SDL_KMOD_SHIFT))
                     openDialog(Dialog::SaveAs, masksPath);
                 else
                     save(masksPath);
             }
-            if (code == SDLK_o)
-                openDialog((modifiers & KMOD_SHIFT) ? Dialog::Masks : Dialog::Artwork);
-            if (code == SDLK_z)
-                applyHistory((modifiers & KMOD_SHIFT) != 0);
-            if (code == SDLK_y)
+            if (code == SDLK_O)
+                openDialog((modifiers & SDL_KMOD_SHIFT) ? Dialog::Masks : Dialog::Artwork);
+            if (code == SDLK_Z)
+                applyHistory((modifiers & SDL_KMOD_SHIFT) != 0);
+            if (code == SDLK_Y)
                 applyHistory(true);
             return;
         }
@@ -535,13 +535,13 @@ namespace collision_editor {
             chooseFrame(frameIndex - 1);
         } else if (code == SDLK_RIGHT && frameIndex + 1 < frames.size()) {
             chooseFrame(frameIndex + 1);
-        } else if (code == SDLK_b) {
+        } else if (code == SDLK_B) {
             switchTool(Tool::Brush);
-        } else if (code == SDLK_e) {
+        } else if (code == SDLK_E) {
             switchTool(Tool::Erase);
-        } else if (code == SDLK_v) {
+        } else if (code == SDLK_V) {
             switchTool(Tool::Select);
-        } else if (code == SDLK_f) {
+        } else if (code == SDLK_F) {
             fit();
         } else if (code == SDLK_LEFTBRACKET || code == SDLK_RIGHTBRACKET) {
             setBrushSize(brushSize + (code == SDLK_LEFTBRACKET ? -1 : 1));
@@ -554,7 +554,7 @@ namespace collision_editor {
         if (dialog != Dialog::None || sprite.empty() ||
             !contains(Layout { window }.canvas, event.x, event.y))
             return;
-        pointer = { static_cast<float>(event.x), static_cast<float>(event.y) };
+        pointer = { event.x, event.y };
         const auto where = imagePoint(pointer);
         if (event.button == SDL_BUTTON_MIDDLE ||
             (event.button == SDL_BUTTON_LEFT && SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_SPACE])) {
@@ -580,11 +580,11 @@ namespace collision_editor {
             }
         }
         if (gesture != Gesture::None)
-            SDL_CaptureMouse(SDL_TRUE);
+            SDL_CaptureMouse(true);
     }
 
     void Editor::mouseMove(const SDL_MouseMotionEvent& event) {
-        pointer = { static_cast<float>(event.x), static_cast<float>(event.y) };
+        pointer = { event.x, event.y };
         const auto where = imagePoint(pointer);
         if (gesture == Gesture::Pan) {
             imageOrigin += pointer - previousPoint;
@@ -605,13 +605,13 @@ namespace collision_editor {
         if (gesture != Gesture::Pan && event.button != SDL_BUTTON_LEFT)
             return;
 
-        pointer = { static_cast<float>(event.x), static_cast<float>(event.y) };
+        pointer = { event.x, event.y };
         const auto where = imagePoint(pointer);
         const auto finished = gesture;
         if (finished == Gesture::Paint)
             stroke(where);
         gesture = Gesture::None;
-        SDL_CaptureMouse(SDL_FALSE);
+        SDL_CaptureMouse(false);
         if (finished == Gesture::Paint && paintPixels) {
             commitLayer(pixelDraft.runs());
             pixelDraft = {};
@@ -643,13 +643,12 @@ namespace collision_editor {
     }
 
     void Editor::wheel(const SDL_MouseWheelEvent& event) {
-        int dx = event.x, dy = event.y;
+        int dx = event.integer_x, dy = event.integer_y;
         if (event.direction == SDL_MOUSEWHEEL_FLIPPED) {
             dx = -dx;
             dy = -dy;
         }
-        int x, y;
-        SDL_GetMouseState(&x, &y);
+        const float x = event.mouse_x, y = event.mouse_y;
         const Layout layout { window };
         if (dialog != Dialog::None) {
             const int maximum = std::max(0, static_cast<int>(entries.size()) - 8);
@@ -657,7 +656,7 @@ namespace collision_editor {
         } else if (contains(layout.frames, x, y)) {
             scrollFrames(dx ? dx : -dy);
         } else if (contains(layout.canvas, x, y) && !sprite.empty() && gesture == Gesture::None) {
-            zoomAt({ static_cast<float>(x), static_cast<float>(y) }, std::pow(1.22f, dy));
+            zoomAt({ x, y }, std::pow(1.22f, dy));
         }
     }
 
@@ -795,7 +794,7 @@ namespace collision_editor {
         knots.clear();
         tool = Tool::Select;
         gesture = Gesture::None;
-        SDL_CaptureMouse(SDL_FALSE);
+        SDL_CaptureMouse(false);
         status = "Path added";
     }
 
@@ -842,7 +841,7 @@ namespace collision_editor {
         pathText = suggested.empty() ? mode == Dialog::SaveAs ? "collisions.json" : ""
                                      : fs::absolute(suggested).u8string();
         selectPath = !pathText.empty();
-        SDL_StartTextInput();
+        SDL_StartTextInput(window);
     }
 
     void Editor::browse(const fs::path& path) {
@@ -870,7 +869,7 @@ namespace collision_editor {
 
     void Editor::closeDialog() {
         dialog = Dialog::None;
-        SDL_StopTextInput();
+        SDL_StopTextInput(window);
     }
 
     void Editor::submitDialog() {

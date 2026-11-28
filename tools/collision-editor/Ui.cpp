@@ -125,9 +125,8 @@ namespace collision_editor {
         footer = { 0, height - bottom, width, bottom };
     }
 
-    bool contains(const SDL_Rect& box, int x, int y) {
-        const SDL_Point point { x, y };
-        return SDL_PointInRect(&point, &box);
+    bool contains(const SDL_Rect& box, float x, float y) {
+        return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
     }
 
     Ui::Ui(SDL_Renderer* renderer) : renderer(renderer) {
@@ -141,18 +140,21 @@ namespace collision_editor {
     }
 
     void Ui::fill(SDL_Rect box, SDL_Color value) {
-        color(renderer, value);
-        SDL_RenderFillRect(renderer, &box);
+        SDL_FRect rect;
+        SDL_RectToFRect(&box, &rect);
+        fillFloat(rect, value);
     }
 
     void Ui::fillFloat(SDL_FRect box, SDL_Color value) {
         color(renderer, value);
-        SDL_RenderFillRectF(renderer, &box);
+        SDL_RenderFillRect(renderer, &box);
     }
 
     void Ui::borderBox(SDL_Rect box, SDL_Color value) {
+        SDL_FRect rect;
+        SDL_RectToFRect(&box, &rect);
         color(renderer, value);
-        SDL_RenderDrawRect(renderer, &box);
+        SDL_RenderRect(renderer, &rect);
     }
 
     void Ui::line(kit2d::Vec2 a, kit2d::Vec2 b, SDL_Color value) {
@@ -160,7 +162,7 @@ namespace collision_editor {
             return std::clamp(coordinate, -100000.0f, 100000.0f);
         };
         color(renderer, value);
-        SDL_RenderDrawLineF(renderer, visible(a.x), visible(a.y), visible(b.x), visible(b.y));
+        SDL_RenderLine(renderer, visible(a.x), visible(a.y), visible(b.x), visible(b.y));
     }
 
     void Ui::text(int x, int y, std::string_view value, SDL_Color ink, int width, float size) {
@@ -189,7 +191,7 @@ namespace collision_editor {
         }
         if (!marks.empty()) {
             color(renderer, ink);
-            SDL_RenderFillRectsF(renderer, marks.data(), static_cast<int>(marks.size()));
+            SDL_RenderFillRects(renderer, marks.data(), static_cast<int>(marks.size()));
         }
     }
 
@@ -218,7 +220,7 @@ namespace collision_editor {
         actions.clear();
     }
 
-    bool Ui::click(int x, int y) {
+    bool Ui::click(float x, float y) {
         for (auto action = actions.rbegin(); action != actions.rend(); ++action) {
             if (contains(action->box, x, y)) {
                 action->call();

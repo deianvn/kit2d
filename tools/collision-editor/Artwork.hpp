@@ -3,7 +3,7 @@
 
 #include "Mask.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 namespace collision_editor {
 

@@ -5,18 +5,27 @@
 namespace {
 
     void push(SDL_Event event) {
-        test::check(SDL_PushEvent(&event) == 1, "Could not enqueue an SDL event");
+        test::check(SDL_PushEvent(&event), "Could not enqueue an SDL event");
     }
 
-    void pushSpace(Uint32 type) {
+    void pushSpace(SDL_EventType type) {
         SDL_Event event {};
         event.type = type;
-        event.key.keysym.scancode = SDL_SCANCODE_SPACE;
+        event.key.scancode = SDL_SCANCODE_SPACE;
+        push(event);
+    }
+
+    void pushTouch(SDL_EventType type) {
+        SDL_Event event {};
+        event.type = type;
+        event.tfinger.fingerID = 1;
+        event.tfinger.x = 0.25f;
+        event.tfinger.y = 0.5f;
         push(event);
     }
 
     void testWindowInput() {
-        SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
         kit2d::Kit kit { kit2d::Flags::INIT_VIDEO };
         kit2d::Window window {
@@ -31,11 +40,19 @@ namespace {
             test::check(keys.isPressed(space) == (updates == 1), "SDL key state was not mapped");
             test::check(keys.isJustPressed(space) == (updates == 1), "SDL key down was not mapped");
             test::check(keys.isJustReleased(space) == (updates == 2), "SDL key up was not mapped");
+            const auto& touch = window.getInput().touch();
+            test::check(touch.active == (updates == 1), "SDL touch state was not mapped");
+            test::check(touch.justPressed == (updates == 1), "SDL touch down was not mapped");
+            test::check(touch.justReleased == (updates == 2), "SDL touch cancel was not mapped");
+            if (updates <= 2)
+                test::check(touch.position.x == 16 && touch.position.y == 16,
+                    "SDL normalized touch position was not mapped to window coordinates");
             if (updates == 1) {
-                pushSpace(SDL_KEYUP);
+                pushSpace(SDL_EVENT_KEY_UP);
+                pushTouch(SDL_EVENT_FINGER_CANCELED);
             } else if (updates == 2) {
                 SDL_Event quit {};
-                quit.type = SDL_QUIT;
+                quit.type = SDL_EVENT_QUIT;
                 push(quit);
             } else {
                 // Bound the test even if the quit event is dropped.
@@ -47,7 +64,8 @@ namespace {
             test::check(size.x == 64 && size.y == 32, "Unexpected SDL framebuffer size");
             ++renders;
         });
-        pushSpace(SDL_KEYDOWN);
+        pushSpace(SDL_EVENT_KEY_DOWN);
+        pushTouch(SDL_EVENT_FINGER_DOWN);
         window.loop();
         test::check(updates == 3 && renders == 2, "SDL quit must stop presentation");
     }

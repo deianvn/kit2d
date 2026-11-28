@@ -1,7 +1,7 @@
 #include "Artwork.hpp"
 #include "CollisionJson.hpp"
 
-#include <SDL_image.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <algorithm>
 #include <cctype>
@@ -14,14 +14,16 @@ namespace collision_editor {
     namespace {
 
         using Json = kit2d::detail::CollisionJson;
-        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
+        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 
         Surface readImage(const fs::path& path) {
-            Surface original { IMG_Load(path.u8string().c_str()), SDL_FreeSurface };
+            const auto filename = path.u8string();
+            auto* input = SDL_IOFromFile(filename.c_str(), "rb");
+            Surface original { input ? IMG_Load_IO(input, true) : nullptr, SDL_DestroySurface };
             if (!original)
-                throw std::runtime_error { "Cannot load " + path.u8string() + ": " + IMG_GetError() };
-            Surface surface { SDL_ConvertSurfaceFormat(original.get(), SDL_PIXELFORMAT_RGBA32, 0),
-                SDL_FreeSurface };
+                throw std::runtime_error { "Cannot load " + filename + ": " + SDL_GetError() };
+            Surface surface { SDL_ConvertSurface(original.get(), SDL_PIXELFORMAT_RGBA32),
+                SDL_DestroySurface };
             if (!surface)
                 throw std::runtime_error { SDL_GetError() };
             return surface;
@@ -33,9 +35,9 @@ namespace collision_editor {
             if (!frame.texture)
                 throw std::runtime_error { SDL_GetError() };
             SDL_SetTextureBlendMode(frame.texture.get(), SDL_BLENDMODE_BLEND);
-            SDL_SetTextureScaleMode(frame.texture.get(), SDL_ScaleModeNearest);
+            SDL_SetTextureScaleMode(frame.texture.get(), SDL_SCALEMODE_NEAREST);
 
-            if (SDL_LockSurface(image) != 0)
+            if (!SDL_LockSurface(image))
                 throw std::runtime_error { SDL_GetError() };
             const auto* pixels = static_cast<const std::uint8_t*>(image->pixels);
             for (int y = 0; y < image->h; ++y) {
@@ -118,9 +120,8 @@ namespace collision_editor {
                         integer(field(region, "width"), 1), integer(field(region, "height"), 1) };
                     if (bounds.w > page->w - bounds.x || bounds.h > page->h - bounds.y)
                         throw std::invalid_argument { "Atlas region is outside its page" };
-                    Surface image { SDL_CreateRGBSurfaceWithFormat(0, bounds.w, bounds.h, 32,
-                        SDL_PIXELFORMAT_RGBA32), SDL_FreeSurface };
-                    if (!image || SDL_BlitSurface(page, &bounds, image.get(), nullptr) != 0)
+                    Surface image { SDL_CreateSurface(bounds.w, bounds.h, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface };
+                    if (!image || !SDL_BlitSurface(page, &bounds, image.get(), nullptr))
                         throw std::runtime_error { SDL_GetError() };
                     artwork[name].push_back(imageFrame(renderer, id, image.get()));
                 }

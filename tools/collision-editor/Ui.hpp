@@ -3,7 +3,7 @@
 
 #include "kit2d/sprite/Vec2.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include <functional>
 #include <string_view>
@@ -22,7 +22,7 @@ namespace collision_editor {
         explicit Layout(SDL_Window* window);
     };
 
-    bool contains(const SDL_Rect& box, int x, int y);
+    bool contains(const SDL_Rect& box, float x, float y);
 
     class Ui {
     public:
@@ -49,7 +49,7 @@ namespace collision_editor {
         );
         void hotZone(SDL_Rect box, std::function<void()> action);
         void clearActions();
-        bool click(int x, int y);
+        bool click(float x, float y);
 
     private:
         struct Action {
@@ -58,8 +58,8 @@ namespace collision_editor {
         };
 
         SDL_Renderer* renderer;
-        int mouseX { 0 };
-        int mouseY { 0 };
+        float mouseX { 0 };
+        float mouseY { 0 };
         std::vector<Action> actions;
     };
 

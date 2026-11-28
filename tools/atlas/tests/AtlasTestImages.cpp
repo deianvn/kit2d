@@ -1,5 +1,6 @@
-#include <SDL.h>
-#include <SDL_image.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <cstring>
 #include <filesystem>
@@ -11,7 +12,7 @@
 namespace {
 
     namespace fs = std::filesystem;
-    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)>;
+    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 
     void writeImage(
         const fs::path& path,
@@ -20,18 +21,18 @@ namespace {
         SDL_Color color
     ) {
         const Surface image {
-            SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32),
-            SDL_FreeSurface
+            SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32),
+            SDL_DestroySurface
         };
         if (!image ||
-            SDL_FillRect(image.get(), nullptr,
-                SDL_MapRGBA(image->format, color.r, color.g, color.b, color.a)) < 0 ||
-            IMG_SavePNG(image.get(), path.u8string().c_str()) != 0)
+            !SDL_FillSurfaceRect(image.get(), nullptr,
+                SDL_MapSurfaceRGBA(image.get(), color.r, color.g, color.b, color.a)) ||
+            !IMG_SavePNG(image.get(), path.u8string().c_str()))
             throw std::runtime_error { SDL_GetError() };
     }
 
     void checkPixel(
-        const SDL_Surface& image,
+        SDL_Surface& image,
         const SDL_Point& point,
         SDL_Color color
     ) {
@@ -40,7 +41,7 @@ namespace {
         const auto* row = static_cast<const Uint8*>(image.pixels) + point.y * image.pitch;
         Uint32 pixel;
         std::memcpy(&pixel, row + point.x * sizeof(pixel), sizeof(pixel));
-        if (pixel != SDL_MapRGBA(image.format, color.r, color.g, color.b, color.a))
+        if (pixel != SDL_MapSurfaceRGBA(&image, color.r, color.g, color.b, color.a))
             throw std::runtime_error { "Atlas pixel mismatch" };
     }
 
@@ -50,11 +51,12 @@ namespace {
         const SDL_Rect& region,
         SDL_Color color
     ) {
-        const Surface loaded { IMG_Load(path.u8string().c_str()), SDL_FreeSurface };
+        auto* input = SDL_IOFromFile(path.u8string().c_str(), "rb");
+        const Surface loaded { input ? IMG_Load_IO(input, true) : nullptr, SDL_DestroySurface };
         if (!loaded)
             throw std::runtime_error { SDL_GetError() };
         const Surface image {
-            SDL_ConvertSurfaceFormat(loaded.get(), SDL_PIXELFORMAT_RGBA32, 0), SDL_FreeSurface
+            SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface
         };
         if (!image || image->w != size.x || image->h != size.y)
             throw std::runtime_error { "Unexpected atlas page size" };
