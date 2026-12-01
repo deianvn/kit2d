@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(kit2d VERSION 0.2.0)
+project(kit2d VERSION 0.3.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -21,23 +21,29 @@ else()
     message(FATAL_ERROR "Unknown KIT2D_BACKEND: ${KIT2D_BACKEND}")
 endif()
 option(KIT2D_ASYNC_ASSETS "Enable threaded asset loading" ${kit2d_desktop})
-option(KIT2D_BUILD_ATLAS "Build the atlas host tool" ${kit2d_desktop})
-option(KIT2D_BUILD_COLLISION_EDITOR "Build the SDL3 collision editor" ${kit2d_desktop})
+set(kit2d_host_tools OFF)
+if(kit2d_desktop AND NOT ANDROID)
+    set(kit2d_host_tools ON)
+endif()
+option(KIT2D_BUILD_ATLAS "Build the atlas host tool" ${kit2d_host_tools})
+option(KIT2D_BUILD_COLLISION_EDITOR "Build the SDL3 collision editor" ${kit2d_host_tools})
 
 file(GLOB CORE_SOURCE_FILES "src/core/*.cpp")
 file(GLOB SPRITE_SOURCE_FILES "src/sprite/*.cpp")
 file(GLOB SCENE_SOURCE_FILES "src/scene/*.cpp")
 
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(BUILD_SHARED_LIBS OFF)
+endif()
+
 if(kit2d_desktop)
+    include(cmake-modules/Kit2DSdl.cmake)
+    kit2d_configure_sdl()
     add_library(kit2d ${CORE_SOURCE_FILES})
-    if(NOT TARGET SDL3::SDL3)
-        find_package(SDL3 3.2.12 REQUIRED CONFIG)
-    endif()
-    if(NOT TARGET SDL3_image::SDL3_image)
-        find_package(SDL3_image REQUIRED CONFIG)
-    endif()
     target_sources(kit2d PRIVATE
         src/platform/sdl/SdlAudio.cpp
+        src/platform/sdl/SdlGameServices.cpp
         src/platform/sdl/SdlPlatform.cpp
         src/platform/sdl/SdlRenderDevice.cpp
         src/platform/sdl/SdlSound.cpp
@@ -61,11 +67,19 @@ endif()
 target_link_libraries(kit2d-sprite PUBLIC kit2d)
 target_link_libraries(kit2d-scene PUBLIC kit2d-sprite)
 
+if(kit2d_desktop)
+    add_library(kit2d-game-runtime INTERFACE)
+    target_sources(kit2d-game-runtime INTERFACE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/sdl/SdlGameMain.cpp")
+    target_link_libraries(kit2d-game-runtime INTERFACE kit2d-scene SDL3::SDL3)
+endif()
+include(cmake-modules/Kit2DGame.cmake)
+
 if(kit2d_collision_editor_standalone)
     return()
 endif()
 
-if(kit2d_desktop)
+if(kit2d_desktop AND NOT ANDROID)
     file(GLOB EXAMPLE_SOURCE_FILES "example/*.cpp")
     add_executable(bricks ${EXAMPLE_SOURCE_FILES})
     target_link_libraries(bricks PRIVATE kit2d-scene)
@@ -97,6 +111,14 @@ if(BUILD_TESTING AND kit2d_desktop)
         target_compile_definitions(${target} PRIVATE SDL_MAIN_HANDLED)
         add_test(NAME ${name} COMMAND ${target})
     endfunction()
+
+    if(NOT ANDROID AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+        kit2d_add_game(platform-services-tests ASSETS tests/assets SOURCES tests/PlatformServicesTests.cpp)
+        set_target_properties(platform-services-tests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/platform-service-tests")
+        add_test(NAME platform-services COMMAND platform-services-tests
+            "${CMAKE_CURRENT_BINARY_DIR}/platform-services.png")
+    endif()
 
     add_desktop_test(audio-tests audio-playback tests/AudioTests.cpp)
     add_desktop_test(sdl-window-tests sdl-window-input tests/SdlWindowTests.cpp)

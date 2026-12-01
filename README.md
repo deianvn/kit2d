@@ -564,11 +564,41 @@ cmake --build . --target bricks
 Run from the build directory so the game can read the copied level and collision
 assets.
 
+### Portable game entry
+
+Use CMake 3.24 or newer and call `kit2d_add_game` after adding Kit2D.
+
+```cmake
+kit2d_add_game(my-game ASSETS assets SOURCES src/Main.cpp)
+```
+
+Implement `int kit2d::gameMain(int argc, char** argv)` from
+`<kit2d/GameMain.hpp>`. Kit2D supplies the native entry point and logs
+uncaught standard exceptions. `gameWindowFlags()` selects a resizable
+desktop window or a fullscreen mobile display. `assetPath("sprite.png")`
+resolves the asset directory copied next to desktop games and the packaged
+asset root on Android. On Android, include the same assets in the app's
+Gradle source set.
+
+`<kit2d/core.hpp>` exposes `Image::load()` for CPU-side RGBA pixels,
+`preferencePath()` for writable app data, `isRegularFile()`, `writeFile()`,
+and the logging helpers. The SDL backend implements these APIs.
+
 ### Android games
 
-Kit2D 0.2 uses the SDL3 Android launcher and native libraries. Add SDL3 and
-SDL3_image as CMake dependencies before adding Kit2D. Link your game's shared
-`main` target with `kit2d-scene` and `SDL3::SDL3`, and include `<SDL3/SDL_main.h>`
-in the source file that defines `main`. Configure with `BUILD_TESTING=OFF`,
-`KIT2D_BUILD_ATLAS=OFF`, and `KIT2D_BUILD_COLLISION_EDITOR=OFF` for the Android
-build. [SDL3 Android setup](https://wiki.libsdl.org/SDL3/README-android)
+Prepare Kit2D's pinned SDL3 dependencies and Java launcher before running
+Gradle. Run this from the Android game's project directory.
+
+```sh
+cmake -P /path/to/kit2d/cmake-modules/PrepareAndroid.cmake
+```
+
+The default dependency directory is `.deps`. Add
+`.deps/kit2d-android/java` to the Android Java sources and register
+`org.kit2d.Kit2DActivity` as the launcher activity. The app supplies its
+package name, orientation, assets, and other manifest settings.
+`kit2d_add_game` builds the Android shared library with the launcher name
+and supplies the SDL3 entry point. Set `KIT2D_DEPENDENCY_DIR` to use a
+different dependency directory in both CMake and the Java source path.
+Desktop builds can use the same pinned dependencies with
+`-DKIT2D_USE_BUNDLED_SDL3=ON`.
