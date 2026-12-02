@@ -5,6 +5,7 @@
 #include "sprite.hpp"
 #include "scene/OrthographicCamera.hpp"
 #include "scene/Viewport.hpp"
+#include "scene/PointerGesture.hpp"
 #include "scene/Application.hpp"
 #include "scene/Stage.hpp"
 #include "scene/Actor.hpp"

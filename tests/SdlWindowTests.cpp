@@ -1,4 +1,5 @@
 #include "TestSupport.hpp"
+#include "kit2d/scene.hpp"
 
 #include <iostream>
 
@@ -15,11 +16,12 @@ namespace {
         push(event);
     }
 
-    void pushTouch(SDL_EventType type) {
+    void pushTouch(SDL_EventType type, float x = 0.25f, float dx = 0.0f) {
         SDL_Event event {};
         event.type = type;
         event.tfinger.fingerID = 1;
-        event.tfinger.x = 0.25f;
+        event.tfinger.x = x;
+        event.tfinger.dx = dx;
         event.tfinger.y = 0.5f;
         push(event);
     }
@@ -70,11 +72,74 @@ namespace {
         test::check(updates == 3 && renders == 2, "SDL quit must stop presentation");
     }
 
+
+    void pushPrimary(SDL_EventType type, float x) {
+        SDL_Event event {};
+        event.type = type;
+        event.button.button = SDL_BUTTON_LEFT;
+        event.button.x = x;
+        event.button.y = 16.0f;
+        push(event);
+    }
+
+    void testPointerGestures() {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+        kit2d::Kit kit { kit2d::Flags::INIT_VIDEO };
+        kit2d::Window window {
+            "Pointer gestures", 0, 0, 64, 32, kit2d::Flags::WINDOW_HIDDEN
+        };
+        kit2d::Viewport viewport { 32, 16 };
+        viewport.update(64, 32);
+        kit2d::PointerGesture gesture { 3.0f };
+        int frame = 0;
+        window.onUpdate([&](float) {
+            const auto update = gesture.update(window.getInput(), viewport);
+            switch (frame++) {
+            case 0:
+                test::check(!update.tap && !update.drag, "Mouse down should only start tracking");
+                pushPrimary(SDL_EVENT_MOUSE_BUTTON_UP, 20.0f);
+                break;
+            case 1:
+                test::check(update.tap && update.tap->start == kit2d::Vec2 { 8, 8 } &&
+                    update.tap->end == kit2d::Vec2 { 10, 8 }, "Mouse release should return a tap in world coordinates");
+                pushTouch(SDL_EVENT_FINGER_DOWN);
+                break;
+            case 2:
+                test::check(!update.tap && !update.drag, "Touch down should only start tracking");
+                pushTouch(SDL_EVENT_FINGER_MOTION, 0.375f, 0.125f);
+                break;
+            case 3:
+                test::check(!update.tap && update.drag && update.drag->start == kit2d::Vec2 { 8, 8 } &&
+                    update.drag->movement == kit2d::Vec2 { 4, 0 }, "A drag should start when the threshold is crossed");
+                pushTouch(SDL_EVENT_FINGER_MOTION, 0.25f, -0.125f);
+                pushTouch(SDL_EVENT_FINGER_UP);
+                break;
+            case 4:
+                test::check(!update.tap && update.drag && update.drag->movement == kit2d::Vec2 { -4, 0 },
+                    "Releasing a drag at its origin should not emit a tap");
+                pushTouch(SDL_EVENT_FINGER_DOWN);
+                pushTouch(SDL_EVENT_FINGER_UP);
+                break;
+            case 5:
+                test::check(update.tap && !update.drag, "A complete tap may occur within one frame");
+                window.close();
+                break;
+            default:
+                throw std::runtime_error { "Pointer gesture test did not stop" };
+            }
+        });
+        pushPrimary(SDL_EVENT_MOUSE_BUTTON_DOWN, 16.0f);
+        window.loop();
+        test::check(frame == 6, "All pointer gesture frames should have run");
+    }
+
 }
 
 int main() {
     try {
         testWindowInput();
+        testPointerGestures();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
