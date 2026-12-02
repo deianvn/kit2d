@@ -98,6 +98,54 @@ namespace {
         );
     }
 
+    void testCostumeTransforms() {
+        struct InspectableActor : kit2d::Actor {
+            using Actor::getCostume;
+        };
+        const auto masks = kit2d::CollisionMasks::fromJson(R"({
+            "version": 1,
+            "sprites": { "square": { "shared": { "simple": {
+                "type": "rect", "x": 0, "y": 0, "width": 1, "height": 1
+            } } } }
+        })");
+        kit2d::TextureView region;
+        region.setTextureRect({ 0, 0, 1, 1 });
+        kit2d::Sprite replacement { region };
+        replacement.setCollisionProfile(masks.getProfile("square"));
+        auto first = replacement;
+        first.setScale(2.0f, 3.0f);
+        first.setRotation(90.0f);
+
+        auto probe = replacement;
+        probe.setSize(0.1f, 0.1f);
+        InspectableActor actor;
+        actor.setPosition(4.0f, 1.0f);
+        actor.dress(first);
+        probe.setPosition(1.5f, 2.0f);
+        check(actor.getCostume().collidesWith(probe),
+            "An actor inherits its costume's authored scale and rotation");
+
+        actor.setScale(3.0f, 2.0f);
+        actor.setRotation(90.0f);
+        actor.dress(replacement);
+        probe.setPosition(2.5f, 3.5f);
+        check(actor.getCostume().collidesWith(probe),
+            "Actor scale and rotation survive costume changes");
+        probe.setPosition(4.5f, 1.5f);
+        check(!actor.getCostume().collidesWith(probe),
+            "A new costume uses the actor's rotation");
+
+        for (const float invalid : { std::numeric_limits<float>::infinity(),
+                 std::numeric_limits<float>::quiet_NaN() }) {
+            checkThrows<std::invalid_argument>([&] { actor.setScale(invalid, 1.0f); });
+            checkThrows<std::invalid_argument>([&] { actor.setRotation(invalid); });
+        }
+        actor.dress(first);
+        probe.setPosition(2.5f, 3.5f);
+        check(actor.getCostume().collidesWith(probe),
+            "Invalid transforms leave the actor's overrides intact");
+    }
+
     void testDrawingEmptyActor() {
         test::RenderFixture fixture { 1, 1 };
         kit2d::Actor empty;
@@ -114,6 +162,7 @@ namespace {
 int main() {
     try {
         testCostumesAndUpdates();
+        testCostumeTransforms();
         testDrawingEmptyActor();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

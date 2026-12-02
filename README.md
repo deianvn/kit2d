@@ -348,7 +348,11 @@ if (facingLeft != wasFacingLeft) {
 ```
 
 `dress()` copies the selected costume, restarts its animation, and preserves the
-actor's position. Keep named costume sprites in the actor subclass or controller,
+actor's position. Use `setScale(x, y)` and `setRotation(degrees)` for transforms
+that should persist across costumes. Each of these overrides the corresponding
+authored transform on the costume. Subclasses can read the active sprite through
+`getCostume()`, for example to draw its current frame in a separate close-up.
+Keep named costume sprites in the actor subclass or controller,
 then dress the actor only when its state changes. Actors do not share animation
 state with their source costumes or other actors. `getPosition()` returns the
 actor's position.
@@ -602,3 +606,62 @@ and supplies the SDL3 entry point. Set `KIT2D_DEPENDENCY_DIR` to use a
 different dependency directory in both CMake and the Java source path.
 Desktop builds can use the same pinned dependencies with
 `-DKIT2D_USE_BUNDLED_SDL3=ON`.
+
+### Mobile game events
+
+Send named events from C++ using `<kit2d/core/GameEvents.hpp>` or
+`<kit2d/core.hpp>`.
+
+```cpp
+kit2d::sendGameEvent("GAME_PAUSED", {{"placement", "pause_menu"}});
+kit2d::sendGameEvent("GAME_RESUMED");
+```
+
+Event names and parameter keys and values are UTF-8 strings. Kit2D copies
+the data so the caller can release it when `sendGameEvent` returns.
+Android and iOS deliver events asynchronously on the UI thread. The return
+value tells you whether the event was queued. Desktop and external
+backends return `false`.
+
+On Android, subclass `org.kit2d.Kit2DActivity`, register your subclass as the
+launcher in the manifest, and set its listener on the UI thread. Setting a
+new listener replaces the previous one. Pass `null` to remove it.
+
+```java
+@Override
+protected void onCreate(android.os.Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setGameEventListener((name, params) -> {
+        if ("GAME_PAUSED".equals(name)) {
+            android.util.Log.d("GameEvents", "Paused at " + params.get("placement"));
+        }
+    });
+}
+```
+
+If your Android build enables code shrinking, add
+`.deps/kit2d-android/kit2d-events.pro` to that build type's `proguardFiles`.
+The Android preparation script stages this rule alongside the Java sources.
+
+On iOS, observe `org.kit2d.game-event` in the default notification center.
+The notification includes the event name and the string map under
+`userInfo`.
+
+```swift
+let gameEvents = NotificationCenter.default.addObserver(
+    forName: Notification.Name("org.kit2d.game-event"),
+    object: nil,
+    queue: nil
+) { notification in
+    guard notification.userInfo?["name"] as? String == "GAME_PAUSED",
+          let params = notification.userInfo?["params"] as? [String: String] else {
+        return
+    }
+    print("Paused at", params["placement"] ?? "")
+}
+```
+
+Keep the returned token and pass it to
+`NotificationCenter.default.removeObserver(gameEvents)` when the listener
+is no longer needed. Objective-C apps can import
+`<kit2d/platform/ios/Kit2DGameEvents.h>` for the notification and key constants.

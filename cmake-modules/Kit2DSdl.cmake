@@ -34,6 +34,17 @@ function(kit2d_configure_sdl)
         if(NOT TARGET SDL3_image::SDL3_image)
             FetchContent_Declare(SDL3_image SOURCE_DIR "${kit2d_sdl_image_source}" OVERRIDE_FIND_PACKAGE)
             FetchContent_MakeAvailable(SDL3_image)
+            if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND SDLIMAGE_BACKEND_IMAGEIO)
+                # The bundled SDL_image release links ImageIO's frameworks only on macOS.
+                cmake_policy(PUSH)
+                cmake_policy(SET CMP0079 NEW)
+                target_link_libraries(SDL3_image-shared PRIVATE
+                    "-framework CoreFoundation"
+                    "-framework CoreGraphics"
+                    "-framework ImageIO"
+                    "-framework MobileCoreServices")
+                cmake_policy(POP)
+            endif()
         endif()
     else()
         if(NOT TARGET SDL3::SDL3)

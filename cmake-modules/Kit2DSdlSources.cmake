@@ -32,4 +32,6 @@ function(kit2d_stage_android_launcher root sdl_source)
         DESTINATION "${java_dir}")
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/Kit2DActivity.java"
         "${java_dir}/org/kit2d/Kit2DActivity.java" COPYONLY)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/kit2d-events.pro"
+        "${root}/kit2d-android/kit2d-events.pro" COPYONLY)
 endfunction()
