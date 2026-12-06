@@ -1,4 +1,5 @@
 #include "kit2d/core/GameEvents.hpp"
+#include "kit2d/core/Haptics.hpp"
 
 #include <SDL3/SDL_system.h>
 #include <jni.h>
@@ -25,13 +26,28 @@ namespace kit2d {
             return !env.ExceptionCheck();
         }
 
-        bool dispatchGameEvent(JNIEnv& env, std::string_view name, const GameEventParams& params) {
+        template<class Call>
+        bool dispatchToActivity(Call call) noexcept {
+            auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+            if (!env || env->ExceptionCheck())
+                return false;
+            if (env->PushLocalFrame(8) != JNI_OK) {
+                env->ExceptionClear();
+                return false;
+            }
+
             const auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
-            if (!activity || env.ExceptionCheck())
-                return false;
-            const auto activityClass = env.GetObjectClass(activity);
-            if (!activityClass)
-                return false;
+            const auto activityClass = activity && !env->ExceptionCheck() ? env->GetObjectClass(activity) : nullptr;
+            const bool queued = activityClass && call(*env, activity, activityClass);
+            const bool failed = env->ExceptionCheck();
+            if (failed)
+                env->ExceptionClear();
+            env->PopLocalFrame(nullptr);
+            return queued && !failed;
+        }
+
+        bool dispatchGameEvent(JNIEnv& env, jobject activity, jclass activityClass,
+            std::string_view name, const GameEventParams& params) {
             const auto dispatch = env.GetMethodID(activityClass, "dispatchGameEvent", "([[B)Z");
             if (!dispatch)
                 return false;
@@ -60,20 +76,16 @@ namespace kit2d {
         if (name.empty() || params.size() > static_cast<std::size_t>(maxParams))
             return false;
 
-        auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-        if (!env || env->ExceptionCheck())
-            return false;
-        if (env->PushLocalFrame(8) != JNI_OK) {
-            env->ExceptionClear();
-            return false;
-        }
+        return dispatchToActivity([&](JNIEnv& env, jobject activity, jclass activityClass) {
+            return dispatchGameEvent(env, activity, activityClass, name, params);
+        });
+    }
 
-        const bool queued = dispatchGameEvent(*env, name, params);
-        const bool failed = env->ExceptionCheck();
-        if (failed)
-            env->ExceptionClear();
-        env->PopLocalFrame(nullptr);
-        return queued && !failed;
+    bool playHapticFeedback(HapticEffect effect) noexcept {
+        return dispatchToActivity([effect](JNIEnv& env, jobject activity, jclass activityClass) {
+            const auto dispatch = env.GetMethodID(activityClass, "dispatchHapticFeedback", "(I)Z");
+            return dispatch && env.CallBooleanMethod(activity, dispatch, static_cast<jint>(effect)) == JNI_TRUE;
+        });
     }
 
 }

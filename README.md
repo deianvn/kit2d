@@ -665,3 +665,25 @@ Keep the returned token and pass it to
 `NotificationCenter.default.removeObserver(gameEvents)` when the listener
 is no longer needed. Objective-C apps can import
 `<kit2d/platform/ios/Kit2DGameEvents.h>` for the notification and key constants.
+
+### Mobile haptics
+
+Use `<kit2d/core/Haptics.hpp>` or `<kit2d/core.hpp>` to request native
+feedback from C++.
+
+```cpp
+kit2d::playHapticFeedback(kit2d::HapticEffect::Tap);     // Button or selection
+kit2d::playHapticFeedback(kit2d::HapticEffect::Impact);  // Stronger gameplay feedback
+kit2d::playHapticFeedback(kit2d::HapticEffect::Success); // Successful action
+```
+
+Android and iOS queue haptics on the UI thread. The function returns
+`true` when the request was queued. Actual playback depends on the
+device, foreground state, and system settings. Desktop and external
+backends return `false`. Games can keep their haptics preference and
+call the function when their setting is enabled.
+
+Android uses the standard `Kit2DActivity` launcher. Re-run
+`PrepareAndroid.cmake` when upgrading so the staged Java launcher and
+`kit2d-events.pro` can handle the request. Android view feedback follows
+the system touch-feedback setting and requires no vibration permission.

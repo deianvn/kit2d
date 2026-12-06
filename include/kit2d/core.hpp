@@ -8,6 +8,7 @@
 #include "core/Err.hpp"
 #include "core/Files.hpp"
 #include "core/GameEvents.hpp"
+#include "core/Haptics.hpp"
 #include "core/Image.hpp"
 #include "core/Log.hpp"
 #include "core/Point.hpp"

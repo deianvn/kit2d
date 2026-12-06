@@ -26,6 +26,7 @@ namespace {
 int kit2d::gameMain(int argc, char** argv) {
     check(argc == 2, "Expected an image output path");
     std::filesystem::current_path(std::filesystem::temp_directory_path());
+    check(!playHapticFeedback(HapticEffect::Tap), "Desktop haptics should be a no-op");
     const auto asset = assetPath("collisions.json");
     check(isRegularFile(asset.c_str()), "Assets must resolve from outside the game directory");
     check((gameWindowFlags() & Flags::WINDOW_RESIZABLE) != 0, "Desktop game windows should be resizable");

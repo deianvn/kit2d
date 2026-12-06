@@ -1,3 +1,4 @@
+#include "kit2d/core/Haptics.hpp"
 #include "kit2d/scene.hpp"
 #include "kit2d/platform/Backend.hpp"
 
@@ -204,6 +205,7 @@ namespace kit2d::platform {
 
 int main() {
     try {
+        check(!kit2d::playHapticFeedback(kit2d::HapticEffect::Success), "External haptics should be a no-op");
         Kit kit { Flags::INIT_VIDEO | Flags::INIT_GAMECONTROLLER };
         const auto bounds = kit.getDisplayBounds();
         Window window { "test", 0, 0, bounds.width, bounds.height, Flags::WINDOW_HIDDEN };
