@@ -14,6 +14,8 @@ namespace kit2d {
         class Display;
     }
 
+    class Application;
+
     class Window {
     public:
         Window(
@@ -37,11 +39,17 @@ namespace kit2d {
         Rect getBounds() const;
 
     private:
+        friend class Application;
+        void bind(const Application* owner, OnUpdateCallback update, OnRenderCallback render);
+        void unbind(const Application* owner) noexcept;
+        const Application* updateOwner { nullptr };
+        const Application* renderOwner { nullptr };
         Input input;
         std::unique_ptr<platform::Display> display;
         OnRenderCallback onRenderCallback;
         OnUpdateCallback onUpdateCallback;
         int frameRateLimit { 60 };
+        bool inLoop { false };
         bool running { false };
     };
 

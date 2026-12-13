@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.24)
+project(kit2d-consumer LANGUAGES CXX)
+find_package(Kit2D CONFIG REQUIRED)
+add_executable(consumer main.cpp)
+set_target_properties(consumer PROPERTIES CXX_STANDARD 14)
+target_link_libraries(consumer PRIVATE Kit2D::scene)
+enable_testing()
+add_test(NAME installed-consumer COMMAND consumer)
+if(TARGET Kit2D::game-runtime)
+    kit2d_add_game(packaged-consumer ASSETS assets SOURCES game.cpp)
+    add_test(NAME packaged-consumer COMMAND packaged-consumer)
+    kit2d_add_game(second-consumer ASSETS assets SOURCES game.cpp)
+    add_test(NAME second-consumer COMMAND second-consumer)
+    add_test(NAME separate-game-assets COMMAND "${CMAKE_COMMAND}"
+        "-Dfirst=$<TARGET_FILE_DIR:packaged-consumer>" "-Dsecond=$<TARGET_FILE_DIR:second-consumer>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckGamePaths.cmake")
+endif()

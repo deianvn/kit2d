@@ -2,6 +2,7 @@
 #include "../../include/kit2d/scene/Application.hpp"
 
 #include <utility>
+#include <stdexcept>
 
 namespace kit2d {
 
@@ -31,19 +32,23 @@ namespace kit2d {
     }
 
     Application& Stage::getApplication() {
+        if (!application)
+            throw std::logic_error { "Stage has no attached application" };
         return *application;
     }
 
     const Application& Stage::getApplication() const {
+        if (!application)
+            throw std::logic_error { "Stage has no attached application" };
         return *application;
     }
 
     Input& Stage::getInput() {
-        return application->getInput();
+        return getApplication().getInput();
     }
 
     const Input& Stage::getInput() const {
-        return application->getInput();
+        return getApplication().getInput();
     }
 
     void Stage::updateViewport() {

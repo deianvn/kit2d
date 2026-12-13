@@ -1,3 +1,4 @@
+#include "kit2d/core/Files.hpp"
 #include "BricksStage.hpp"
 
 #include <algorithm>
@@ -31,7 +32,7 @@ BricksStage::BricksStage(kit2d::Application& application)
 }
 
 void BricksStage::prepare() {
-    board.load("assets/level.txt");
+    board.load(kit2d::assetPath("level.txt").c_str());
     board.prepare(assetManager);
 }
 

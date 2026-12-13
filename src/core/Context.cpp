@@ -4,7 +4,7 @@
 
 namespace kit2d {
 
-    platform::RenderDevice* Context::handle { nullptr };
+    thread_local platform::RenderDevice* Context::handle { nullptr };
 
     platform::RenderDevice& Context::renderer() {
         if (!handle)

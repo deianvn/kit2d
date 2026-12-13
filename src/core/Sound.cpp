@@ -2,6 +2,7 @@
 #include "kit2d/platform/Backend.hpp"
 
 #include <stdexcept>
+#include <utility>
 
 namespace kit2d {
 
@@ -10,9 +11,12 @@ namespace kit2d {
     }
 
     void Sound::loadFromFile(const char* path) {
-        if (!path)
+        if (!path || !*path)
             throw std::invalid_argument { "Sound path must not be null" };
-        samples = platform::loadSoundSamples(path);
+        auto loaded = platform::loadSoundSamples(path);
+        if (!loaded || loaded->empty())
+            throw std::runtime_error { std::string("Empty sound returned for ") + path };
+        samples = std::move(loaded);
     }
 
     bool Sound::isLoaded() const {

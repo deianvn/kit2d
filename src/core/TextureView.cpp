@@ -17,7 +17,7 @@ namespace kit2d {
     }
 
     void TextureView::setTexture(const Texture& texture, Rect textureRect) {
-        resource = texture.getResource();
+        resource = texture.resource;
         rect = textureRect;
     }
 

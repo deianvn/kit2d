@@ -43,8 +43,11 @@ namespace kit2d::detail {
             CollisionPoint b,
             CollisionPoint c,
             CollisionPoint d,
-            int depth = 0
+            std::size_t& work, int depth = 0
         ) {
+            if (!work)
+                throw std::invalid_argument { "Curve exceeds geometry work budget" };
+            --work;
             if (distanceToSegment(b, a, d) <= tolerance &&
                 distanceToSegment(c, a, d) <= tolerance) {
                 addEdge(edges, a, d);
@@ -58,11 +61,11 @@ namespace kit2d::detail {
             const auto left = (ab + bc) * 0.5;
             const auto right = (bc + cd) * 0.5;
             const auto middle = (left + right) * 0.5;
-            flatten(edges, a, ab, left, middle, depth + 1);
-            flatten(edges, middle, right, cd, d, depth + 1);
+            flatten(edges, a, ab, left, middle, work, depth + 1);
+            flatten(edges, middle, right, cd, d, work, depth + 1);
         }
 
-        std::vector<Edge> flattenPaths(const VectorCollisionPaths& paths) {
+        std::vector<Edge> flattenPaths(const VectorCollisionPaths& paths, std::size_t& work) {
             std::vector<Edge> edges;
             using Op = CollisionPathCommand::Op;
             for (const auto& path : paths.paths) {
@@ -79,10 +82,10 @@ namespace kit2d::detail {
                         break;
                     case Op::QuadraticTo:
                         flatten(edges, previous, previous + (control - previous) * (2.0 / 3.0),
-                            end + (control - end) * (2.0 / 3.0), end);
+                            end + (control - end) * (2.0 / 3.0), end, work);
                         break;
                     case Op::CubicTo:
-                        flatten(edges, previous, control, asPoint(command.control2), end);
+                        flatten(edges, previous, control, asPoint(command.control2), end, work);
                         break;
                     case Op::Close:
                         addEdge(edges, previous, start);
@@ -123,12 +126,19 @@ namespace kit2d::detail {
 
     }
 
-    std::shared_ptr<const CollisionMesh> tessellate(const VectorCollisionPaths& paths) {
+    std::shared_ptr<const CollisionMesh> tessellate(const VectorCollisionPaths& paths, std::size_t& work) {
         auto mesh = std::make_shared<CollisionMesh>();
-        const auto edges = flattenPaths(paths);
+        const auto edges = flattenPaths(paths, work);
+        const auto charge = [&](std::size_t operations) {
+            if (operations > work)
+                throw std::invalid_argument { "Vector tessellation exceeds geometry work budget" };
+            work -= operations;
+        };
+        charge(edges.size() * edges.size());
         const auto boundaries = stripBoundaries(edges);
         std::vector<std::pair<double, const Edge*>> active;
         for (std::size_t i = 1; i < boundaries.size(); ++i) {
+            charge(edges.size());
             const double low = boundaries[i - 1];
             const double high = boundaries[i];
             const double middle = low + (high - low) * 0.5;

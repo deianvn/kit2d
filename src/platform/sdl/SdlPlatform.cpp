@@ -367,6 +367,8 @@ namespace kit2d::platform {
                         input.touchDown(event.tfinger.fingerID, x, y);
                     else if (event.type == SDL_EVENT_FINGER_MOTION)
                         input.touchMove(event.tfinger.fingerID, x, y, deltaX, deltaY);
+                    else if (event.type == SDL_EVENT_FINGER_CANCELED)
+                        input.touchCancel(event.tfinger.fingerID, x, y, deltaX, deltaY);
                     else
                         input.touchUp(event.tfinger.fingerID, x, y, deltaX, deltaY);
                     break;
@@ -420,7 +422,8 @@ namespace kit2d::platform {
     }
 
     void delay(int milliseconds) {
-        SDL_Delay(milliseconds);
+        if (milliseconds > 0)
+            SDL_Delay(static_cast<Uint32>(milliseconds));
     }
 
     double timeSeconds() {

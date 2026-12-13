@@ -217,6 +217,33 @@ namespace {
         batch.end();
     }
 
+    void testRetainedViews(test::RenderFixture& fixture) {
+        fixture.clear();
+        kit2d::SpriteBatch batch;
+        batch.begin(fixture.graphics);
+        {
+            auto owner = kit2d::Texture::createSolid(1, 1, 255, 0, 0);
+            kit2d::Sprite sprite { owner };
+            batch.draw(sprite);
+            owner = kit2d::Texture::createSolid(1, 1, 0, 255, 0);
+        }
+        batch.end();
+        checkColor(fixture.pixel(0, 0), { 255, 0, 0, 255 }, "Pending draw lost its retained texture");
+
+        auto texture = kit2d::Texture::createSolid(1, 1, 255, 0, 0);
+        kit2d::Sprite sprite { texture };
+        int vertices = 0;
+        batch.setProjection([&](const kit2d::Vec2& point) {
+            if (++vertices == 3)
+                throw std::runtime_error { "controlled projection failure" };
+            return point;
+        });
+        batch.begin(fixture.graphics);
+        checkThrows<std::runtime_error>([&] { batch.draw(sprite); });
+        batch.end();
+        check(batch.renderCalls == 0, "A failed projection must not submit a partial quad");
+    }
+
     void testSpriteTransforms(test::RenderFixture& fixture) {
         fixture.clear();
         auto white = kit2d::Texture::createSolid(1, 1, 255, 255, 255);
@@ -327,17 +354,25 @@ namespace {
 
 }
 
-int main() {
-    try {
-        test::RenderFixture fixture { 32, 16 };
-        testLifecycle(fixture);
-        testBatching(fixture);
-        testTextureViewsAndTransforms(fixture);
-        testSpriteTransforms(fixture);
-        testTintAndBlending(fixture);
-    } catch (const std::exception& error) {
-        std::cerr << error.what() << '\n';
-        return 1;
-    }
-    return 0;
+int main(int argc, char** argv) {
+    const std::string_view group = argc > 1 ? argv[1] : "all";
+    int failures = 0;
+    const auto run = [&](std::string_view name, auto testGroup) {
+        if (group != "all" && group != name)
+            return;
+        try {
+            test::RenderFixture fixture { 32, 16 };
+            testGroup(fixture);
+        } catch (const std::exception& error) {
+            std::cerr << name << ": " << error.what() << '\n';
+            ++failures;
+        }
+    };
+    run("lifecycle", testLifecycle);
+    run("batching", testBatching);
+    run("views", testTextureViewsAndTransforms);
+    run("retained", testRetainedViews);
+    run("transforms", testSpriteTransforms);
+    run("blending", testTintAndBlending);
+    return failures ? 1 : 0;
 }

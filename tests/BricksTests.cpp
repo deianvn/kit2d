@@ -1,3 +1,4 @@
+#include "kit2d/core/Files.hpp"
 #include "../example/Board.hpp"
 #include "TestSupport.hpp"
 
@@ -22,7 +23,7 @@ namespace {
 
     void testControlsAndStates() {
         Board board { 0, 0, 480, 800 };
-        board.load("assets/level.txt");
+        board.load(kit2d::assetPath("level.txt").c_str());
         check(
             board.getState() == Board::State::Ready && board.getLives() == 3 &&
                 board.getScore() == 0 && board.getRemainingBricks() == 60,
@@ -108,7 +109,7 @@ namespace {
         test::RenderFixture fixture { 480, 800 };
         kit2d::AssetManager assets;
         Board board { 0, 0, 480, 800 };
-        board.load("assets/level.txt");
+        board.load(kit2d::assetPath("level.txt").c_str());
         board.prepare(assets);
         kit2d::SpriteBatch batch;
         const auto& first = board.getBricks().front();
@@ -170,7 +171,7 @@ namespace {
 
     void testLosingLives() {
         Board board { 0, 0, 480, 800 };
-        board.load("assets/level.txt");
+        board.load(kit2d::assetPath("level.txt").c_str());
         for (int life = 3; life > 0; --life) {
             launch(board);
             for (int index = 0; index < 12000 && board.getState() == Board::State::Playing;
@@ -207,7 +208,7 @@ namespace {
     ) {
         Board board { 0, 0, 480, 800 };
         board.setCollisionLayer(layer);
-        board.load("assets/level.txt");
+        board.load(kit2d::assetPath("level.txt").c_str());
         launch(board);
         bool bouncedOffPaddle = false;
         const int frameLimit = static_cast<int>(1000.0f / deltaTime);

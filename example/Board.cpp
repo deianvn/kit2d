@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <fstream>
+#include "kit2d/core/Files.hpp"
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -67,7 +68,7 @@ namespace {
     }
 
     const kit2d::CollisionMasks& collisionMasks() {
-        static const auto masks = kit2d::CollisionMasks::loadFromFile("assets/collisions.json");
+        static const auto masks = kit2d::CollisionMasks::loadFromFile(kit2d::assetPath("collisions.json").c_str());
         return masks;
     }
 
@@ -141,9 +142,7 @@ float Board::bottom() const {
 }
 
 void Board::load(const char* path) {
-    std::ifstream file(path);
-    if (!file)
-        throw std::runtime_error { std::string { "Cannot read level: " } + path };
+    std::istringstream file { kit2d::readFile(path, 1024 * 1024) };
 
     std::vector<std::string> rows;
     std::size_t columns = 0;

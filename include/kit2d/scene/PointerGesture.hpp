@@ -46,6 +46,10 @@ namespace kit2d {
             }
 
             const auto* touch = source == mouse ? nullptr : &input.touch(source);
+            if (touch && touch->canceled) {
+                reset();
+                return {};
+            }
             constexpr auto primary = MouseButton::Primary;
             const auto position = touch ? touch->position : input.mouse.position;
             const bool pressed = touch ? touch->justPressed : input.mouse.isJustPressed(primary);

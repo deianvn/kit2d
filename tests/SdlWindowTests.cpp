@@ -1,3 +1,4 @@
+#include "kit2d/platform/Backend.hpp"
 #include "TestSupport.hpp"
 #include "kit2d/scene.hpp"
 
@@ -45,6 +46,7 @@ namespace {
             const auto& touch = window.getInput().touch();
             test::check(touch.active == (updates == 1), "SDL touch state was not mapped");
             test::check(touch.justPressed == (updates == 1), "SDL touch down was not mapped");
+            test::check(touch.canceled == (updates == 2), "SDL cancellation state was lost");
             test::check(touch.justReleased == (updates == 2), "SDL touch cancel was not mapped");
             if (updates <= 2)
                 test::check(touch.position.x == 16 && touch.position.y == 16,
@@ -134,10 +136,44 @@ namespace {
         test::check(frame == 6, "All pointer gesture frames should have run");
     }
 
+    void testEdgesAndCancellation() {
+        using namespace kit2d;
+        Input input;
+        platform::InputWriter writer(input);
+        writer.setKeyPressed(Key::A, true);
+        writer.setKeyPressed(Key::A, true, true);
+        writer.setKeyPressed(Key::A, false);
+        writer.setKeyPressed(Key::A, false);
+        test::check(input.keys.isJustPressed(Key::A) && input.keys.isJustReleased(Key::A),
+            "Repeats and duplicate releases must preserve both frame edges");
+        writer.setMousePressed(MouseButton::Primary, true);
+        writer.setMousePressed(MouseButton::Primary, true);
+        test::check(input.mouse.isJustPressed(MouseButton::Primary), "Mouse press was overwritten");
+        writer.setControllerConnected(0, true);
+        writer.setControllerPressed(0, ControllerButton::A, true);
+        writer.setControllerPressed(0, ControllerButton::A, true);
+        test::check(input.controller(0).isJustPressed(ControllerButton::A), "Controller press was overwritten");
+        writer.setKeyPressed(Key::Count, true);
+        writer.setMousePressed(MouseButton::Count, true);
+        writer.setControllerPressed(0, ControllerButton::Count, true);
+        test::check(!input.keys.isPressed(static_cast<Key>(255)) &&
+            !input.mouse.isJustReleased(MouseButton::Count) &&
+            !input.controller(0).isJustPressed(ControllerButton::Count), "Invalid codes must be ignored");
+        Viewport viewport { 32, 32 };
+        viewport.update(32, 32);
+        PointerGesture gesture;
+        writer.touchDown(2, 5, 5);
+        gesture.update(input, viewport);
+        writer.touchCancel(2, 5, 5, 0, 0);
+        auto canceled = gesture.update(input, viewport);
+        test::check(!canceled.tap && !canceled.drag, "Cancellation must reset the gesture");
+    }
+
 }
 
 int main() {
     try {
+        testEdgesAndCancellation();
         testWindowInput();
         testPointerGestures();
     } catch (const std::exception& error) {

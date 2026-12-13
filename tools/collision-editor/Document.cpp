@@ -1,4 +1,5 @@
 #include "Document.hpp"
+#include "kit2d/core/Files.hpp"
 #include "CollisionProfileReader.hpp"
 
 #include <fstream>
@@ -174,13 +175,7 @@ namespace collision_editor {
     }
 
     std::string readText(const fs::path& path) {
-        std::ifstream file(path, std::ios::binary);
-        if (!file)
-            throw std::runtime_error { "Cannot open " + path.u8string() };
-        std::string contents { std::istreambuf_iterator<char>(file), {} };
-        if (file.bad())
-            throw std::runtime_error { "Cannot read " + path.u8string() };
-        return contents;
+        return kit2d::readFile(path.u8string().c_str(), kit2d::ImportLimits {}.jsonBytes);
     }
 
     Document Document::open(const fs::path& path) {

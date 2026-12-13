@@ -1,6 +1,7 @@
 #include "kit2d/sprite/CollisionMasks.hpp"
 #include "CollisionGeometry.hpp"
-#include "CollisionJson.hpp"
+#include "kit2d/core/Files.hpp"
+#include "../core/AssetJson.hpp"
 #include "CollisionProfileReader.hpp"
 
 #include <algorithm>
@@ -16,13 +17,14 @@
 namespace kit2d {
     namespace {
 
-        using Json = detail::CollisionJson;
+        using Json = detail::AssetJson;
         constexpr std::array<std::string_view, 4> names { "simple", "compound", "vector", "pixel" };
         using Layers = detail::CollisionLayers;
 
         struct Node {
             const Json& json;
             std::string path;
+            std::size_t& work;
 
             [[noreturn]] void fail(const std::string& message) const {
                 throw std::invalid_argument { path + ": " + message };
@@ -53,11 +55,11 @@ namespace kit2d {
             }
 
             Node child(const Json& value, std::string_view key) const {
-                return { value, path + "." + std::string(key) };
+                return { value, path + "." + std::string(key), work };
             }
 
             Node element(std::size_t index) const {
-                return { array().at(index), path + "[" + std::to_string(index) + "]" };
+                return { array().at(index), path + "[" + std::to_string(index) + "]", work };
             }
 
             void keys(std::initializer_list<std::string_view> allowed) const {
@@ -129,6 +131,9 @@ namespace kit2d {
                 const auto count = pointsNode.array().size();
                 if (count < 3 || count > 256)
                     pointsNode.fail("expected 3 to 256 vertices");
+                if (count * count > node.work)
+                    node.fail("polygon validation exceeds geometry work budget");
+                node.work -= count * count;
                 CollisionPolygon polygon;
                 for (std::size_t index = 0; index < count; ++index)
                     polygon.points.push_back(point(pointsNode.element(index)));
@@ -193,7 +198,7 @@ namespace kit2d {
                 result.paths.push_back(std::move(commands));
             }
             try {
-                result.mesh = detail::tessellate(result);
+                result.mesh = detail::tessellate(result, node.work);
             } catch (const std::invalid_argument& error) {
                 node.fail(error.what());
             }
@@ -303,13 +308,18 @@ namespace kit2d {
         return *value && !std::holds_alternative<std::monostate>(**value) ? &**value : nullptr;
     }
 
-    void detail::readCollisionProfiles(std::string_view json, const CollisionProfileConsumer& consume) {
-        const auto data = detail::CollisionJsonParser(json).parse();
-        const Node root { data, "collisions" };
+    void detail::readCollisionProfiles(std::string_view json, const CollisionProfileConsumer& consume,
+        const ImportLimits& limits) {
+        const auto data = detail::AssetJsonParser(json, limits).parse();
+        auto work = limits.geometryWork;
+        const Node root { data, "collisions", work };
         root.keys({ "version", "sprites" });
         if (root.member("version").integer() != 1)
             root.member("version").fail("unsupported schema version");
         const auto sprites = root.member("sprites");
+        if (sprites.object().size() > limits.entries)
+            sprites.fail("too many sprites");
+        auto remainingFrames = limits.entries - sprites.object().size();
         for (const auto& entry : sprites.object()) {
             const auto sprite = sprites.child(entry.second, entry.first);
             if (entry.first.empty())
@@ -322,6 +332,9 @@ namespace kit2d {
             const auto overrides = sprite.object().find("frames");
             if (overrides != sprite.object().end()) {
                 const auto frames = sprite.child(overrides->second, "frames");
+                if (frames.object().size() > remainingFrames)
+                    frames.fail("too many frame overrides");
+                remainingFrames -= frames.object().size();
                 for (const auto& frame : frames.object()) {
                     const auto node = frames.child(frame.second, frame.first);
                     profile.frames.emplace(parseFrameId(frame.first, node), layers(node));
@@ -332,6 +345,10 @@ namespace kit2d {
     }
 
     CollisionMasks CollisionMasks::fromJson(std::string_view json) {
+        return fromJson(json, {});
+    }
+
+    CollisionMasks CollisionMasks::fromJson(std::string_view json, const ImportLimits& limits) {
         CollisionMasks result;
         detail::readCollisionProfiles(json, [&](const std::string& name, detail::ParsedCollisionProfile&& parsed) {
             auto profile = std::make_shared<CollisionProfile>();
@@ -339,21 +356,18 @@ namespace kit2d {
             profile->shared = std::move(parsed.shared);
             profile->frames = std::move(parsed.frames);
             result.profiles.emplace(name, std::move(profile));
-        });
+        }, limits);
         return result;
     }
 
     CollisionMasks CollisionMasks::loadFromFile(const char* path) {
-        if (!path)
-            throw std::invalid_argument { "Collision JSON path must not be null" };
-        std::ifstream file(path, std::ios::binary);
-        if (!file)
-            throw std::runtime_error { std::string("Cannot open collision JSON: ") + path };
-        const std::string json { std::istreambuf_iterator<char>(file), {} };
-        if (file.bad())
-            throw std::runtime_error { std::string("Cannot read collision JSON: ") + path };
+        return loadFromFile(path, {});
+    }
+
+    CollisionMasks CollisionMasks::loadFromFile(const char* path, const ImportLimits& limits) {
+        const auto json = readFile(path, limits.jsonBytes);
         try {
-            return fromJson(json);
+            return fromJson(json, limits);
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument { std::string(path) + ": " + error.what() };
         }

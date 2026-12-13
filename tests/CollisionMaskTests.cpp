@@ -101,6 +101,21 @@ namespace {
                 {"op":"lineTo","to":[1,1]}]]}
         }}}})"); }, "end with close");
 
+        static constexpr char single[] = R"({"version":1,"sprites":{"hero":{}}})";
+        ImportLimits limits;
+        limits.entries = 0;
+        rejects([&] { CollisionMasks::fromJson(single, limits); }, "too many sprites");
+        limits = {};
+        limits.jsonBytes = 2;
+        rejects([&] { CollisionMasks::fromJson(single, limits); }, "byte budget");
+        limits = {};
+        limits.jsonValues = 2;
+        rejects([&] { CollisionMasks::fromJson(single, limits); }, "value budget");
+        limits = {};
+        limits.geometryWork = 1;
+        rejects([&] { CollisionMasks::fromJson(R"({"version":1,"sprites":{"x":{"shared":{
+            "compound":{"shapes":[{"type":"polygon","points":[[0,0],[1,0],[0,1]]}]}}}}})", limits); },
+            "geometry work budget");
         const auto unicode = CollisionMasks::fromJson(R"({"version":1,"sprites":{"\u96ea":{}}})");
         check(unicode.getProfile(u8"雪")->getName() == u8"雪", "JSON names must decode as UTF-8");
     }

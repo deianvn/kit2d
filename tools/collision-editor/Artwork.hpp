@@ -18,7 +18,8 @@ namespace collision_editor {
     using Artwork = std::map<std::string, std::vector<Frame>, std::less<>>;
 
     bool isImage(const fs::path& path);
-    Artwork loadArtwork(SDL_Renderer* renderer, const std::vector<fs::path>& paths);
+    Artwork loadArtwork(SDL_Renderer* renderer, const std::vector<fs::path>& paths,
+        kit2d::ImportLimits limits = {}, bool trustedPages = false);
 
 }
 

@@ -18,9 +18,17 @@ function(kit2d_configure_sdl)
             kit2d_stage_android_launcher("${KIT2D_DEPENDENCY_DIR}" "${kit2d_sdl_source}")
         endif()
 
-        set(BUILD_SHARED_LIBS ON)
-        set(SDL_SHARED ON)
-        set(SDL_STATIC OFF)
+        if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+            set(BUILD_SHARED_LIBS OFF)
+            set(SDL_SHARED OFF)
+            set(SDL_STATIC ON)
+        else()
+            set(BUILD_SHARED_LIBS ON)
+            set(SDL_SHARED ON)
+            set(SDL_STATIC OFF)
+        endif()
+        set(SDL_INSTALL ON)
+        set(SDLIMAGE_INSTALL ON)
         set(SDL_TEST_LIBRARY OFF)
         set(SDL_TESTS OFF)
         set(SDLIMAGE_AVIF OFF)
@@ -38,7 +46,7 @@ function(kit2d_configure_sdl)
                 # The bundled SDL_image release links ImageIO's frameworks only on macOS.
                 cmake_policy(PUSH)
                 cmake_policy(SET CMP0079 NEW)
-                target_link_libraries(SDL3_image-shared PRIVATE
+                target_link_libraries(SDL3_image-static PRIVATE
                     "-framework CoreFoundation"
                     "-framework CoreGraphics"
                     "-framework ImageIO"

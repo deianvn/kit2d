@@ -6,7 +6,7 @@ and override individual layers on specific frames.
 
 ## Build and launch
 
-The editor uses a C++17 compiler, CMake, SDL3 3.2.12 or newer, and SDL3_image.
+The editor uses a C++17 compiler, CMake 3.24 or newer, SDL3 3.2.12 or newer, and SDL3_image.
 Run these commands from the Kit2D repository root.
 
 ```sh
@@ -37,6 +37,8 @@ Use **Save as** to keep your edits in a separate file.
 - You can drag files or an image folder onto the window. In the file picker,
   click a folder to browse it or paste a path into the path field. Use
   **Open folder** to import the folder currently displayed.
+
+An atlas normally references PNG pages below its own directory. Page and region sizes share a decoded-pixel budget. To open a trusted legacy manifest that uses an external page path or another supported image format, launch the editor with `--trusted-atlas-pages`. The usual entry and pixel budgets still apply.
 
 When you open a folder, subfolders become part of the sprite name. Opening
 `art/` with `art/player/run_002.png` and `art/player/run_010.png` gives you a

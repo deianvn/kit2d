@@ -1,10 +1,13 @@
 #ifndef KIT2D_CORE_FILES_HPP
 #define KIT2D_CORE_FILES_HPP
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
 namespace kit2d {
+
+    std::string readFile(const char* path, std::size_t maxBytes);
 
     // Resolve a path within the application's packaged assets.
     std::string assetPath(std::string_view filename);

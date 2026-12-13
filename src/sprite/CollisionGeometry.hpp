@@ -71,7 +71,7 @@ namespace kit2d::detail {
         CollisionBounds bounds;
     };
 
-    std::shared_ptr<const CollisionMesh> tessellate(const VectorCollisionPaths& paths);
+    std::shared_ptr<const CollisionMesh> tessellate(const VectorCollisionPaths& paths, std::size_t& work);
 
 }
 

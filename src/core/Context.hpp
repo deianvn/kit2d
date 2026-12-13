@@ -10,7 +10,7 @@ namespace kit2d {
     class Context {
     public:
         static platform::RenderDevice& renderer();
-        static platform::RenderDevice* handle;
+        static thread_local platform::RenderDevice* handle;
     };
 
 }

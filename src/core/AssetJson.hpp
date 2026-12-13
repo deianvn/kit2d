@@ -1,5 +1,7 @@
-#ifndef KIT2D_COLLISION_JSON_HPP
-#define KIT2D_COLLISION_JSON_HPP
+#ifndef KIT2D_ASSET_JSON_HPP
+#define KIT2D_ASSET_JSON_HPP
+
+#include "kit2d/core/ImportLimits.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -15,18 +17,21 @@
 
 namespace kit2d::detail {
 
-    struct CollisionJson {
-        using Array = std::vector<CollisionJson>;
-        using Object = std::map<std::string, CollisionJson, std::less<>>;
+    struct AssetJson {
+        using Array = std::vector<AssetJson>;
+        using Object = std::map<std::string, AssetJson, std::less<>>;
         std::variant<std::monostate, bool, double, std::string, Array, Object> value;
     };
 
-    class CollisionJsonParser {
+    class AssetJsonParser {
     public:
-        explicit CollisionJsonParser(std::string_view input) : input(input) {
+        explicit AssetJsonParser(std::string_view input, const ImportLimits& limits = {})
+            : input(input), remaining(limits.jsonValues) {
+            if (input.size() > limits.jsonBytes)
+                fail("JSON exceeds byte budget");
         }
 
-        CollisionJson parse() {
+        AssetJson parse() {
             auto result = parseValue(0);
             if (peek() != '\0' || offset != input.size())
                 fail("unexpected trailing data");
@@ -35,11 +40,12 @@ namespace kit2d::detail {
 
     private:
         std::string_view input;
+        std::size_t remaining;
         std::size_t offset { 0 };
 
         [[noreturn]] void fail(const std::string& reason) const {
             throw std::invalid_argument {
-                "Collision JSON at byte " + std::to_string(offset) + ": " + reason
+                "JSON at byte " + std::to_string(offset) + ": " + reason
             };
         }
 
@@ -69,13 +75,16 @@ namespace kit2d::detail {
             return input[offset++];
         }
 
-        CollisionJson parseValue(int depth) {
+        AssetJson parseValue(int depth) {
+            if (!remaining)
+                fail("JSON exceeds value budget");
+            --remaining;
             if (depth > 32)
                 fail("nesting is too deep");
             switch (peek()) {
             case '{': {
                 ++offset;
-                CollisionJson::Object result;
+                AssetJson::Object result;
                 if (!take('}')) {
                     do {
                         expect('"');
@@ -91,7 +100,7 @@ namespace kit2d::detail {
             }
             case '[': {
                 ++offset;
-                CollisionJson::Array result;
+                AssetJson::Array result;
                 if (!take(']')) {
                     do {
                         result.push_back(parseValue(depth + 1));

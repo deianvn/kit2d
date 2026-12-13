@@ -2,11 +2,15 @@
 #include "kit2d/platform/Backend.hpp"
 #include "Context.hpp"
 
+#include <atomic>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
 namespace kit2d {
+    namespace {
+        std::atomic<bool> windowOpen { false };
+    }
 
     Window::Window(
         const char* title,
@@ -16,22 +20,48 @@ namespace kit2d {
         int height,
         uint32_t flags
     ) {
+        if (windowOpen.exchange(true))
+            throw std::logic_error { "Kit2D supports one live window" };
         platform::InputWriter writer { input };
-        display = platform::openDisplay(title, { x, y, width, height }, flags, writer);
-        Context::handle = &display->getRenderer();
+        try {
+            display = platform::openDisplay(title, { x, y, width, height }, flags, writer);
+            if (!display)
+                throw std::runtime_error { "Backend returned an empty display" };
+            Context::handle = &display->getRenderer();
+        } catch (...) {
+            windowOpen.store(false);
+            throw;
+        }
     }
 
     Window::~Window() {
         if (Context::handle == &display->getRenderer())
             Context::handle = nullptr;
+        display.reset();
+        windowOpen.store(false);
     }
 
     void Window::onRender(OnRenderCallback onRenderCallback) {
+        renderOwner = nullptr;
         this->onRenderCallback = std::move(onRenderCallback);
     }
 
     void Window::onUpdate(OnUpdateCallback onUpdateCallback) {
+        updateOwner = nullptr;
         this->onUpdateCallback = std::move(onUpdateCallback);
+    }
+
+    void Window::bind(const Application* owner, OnUpdateCallback update, OnRenderCallback render) {
+        onUpdateCallback = std::move(update);
+        onRenderCallback = std::move(render);
+        updateOwner = renderOwner = owner;
+    }
+
+    void Window::unbind(const Application* owner) noexcept {
+        if (updateOwner == owner)
+            onUpdate({});
+        if (renderOwner == owner)
+            onRender({});
     }
 
     Input& Window::getInput() {
@@ -57,7 +87,13 @@ namespace kit2d {
     }
 
     void Window::loop() {
-        Context::handle = &display->getRenderer();
+        if (Context::handle != &display->getRenderer() || inLoop)
+            throw std::logic_error { "Enter the window loop once, on its creating thread" };
+        struct LoopScope {
+            bool& flag;
+            explicit LoopScope(bool& flag) : flag(flag) { flag = true; }
+            ~LoopScope() { flag = false; }
+        } scope { inLoop };
         Graphics graphics;
         platform::InputWriter writer { input };
         running = true;

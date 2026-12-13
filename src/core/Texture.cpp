@@ -2,6 +2,8 @@
 #include "kit2d/platform/Backend.hpp"
 #include "Context.hpp"
 
+#include <stdexcept>
+
 namespace kit2d {
 
     Texture::Texture() = default;
@@ -13,7 +15,12 @@ namespace kit2d {
     Texture::~Texture() = default;
 
     void Texture::loadFromFile(const char* path) {
-        resource = Context::renderer().loadTexture(path);
+        if (!path || !*path)
+            throw std::invalid_argument { "A texture path is required" };
+        auto loaded = Context::renderer().loadTexture(path);
+        if (!loaded)
+            throw std::runtime_error { std::string("Empty texture returned for ") + path };
+        resource = std::move(loaded);
     }
 
     const Point& Texture::getSize() const {
@@ -35,6 +42,8 @@ namespace kit2d {
     ) {
         Texture texture;
         texture.resource = Context::renderer().createSolidTexture({ width, height }, { r, g, b, a });
+        if (!texture.resource)
+            throw std::runtime_error { "Backend returned an empty solid texture" };
         return texture;
     }
 

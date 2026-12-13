@@ -1,0 +1,88 @@
+name: Verify Kit2D
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  external:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        async: ['ON', 'OFF']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DKIT2D_BACKEND=external -DKIT2D_ASYNC_ASSETS=${{ matrix.async }} -DBUILD_TESTING=ON
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: cmake --install build --config Release --prefix "${{ github.workspace }}/sdk"
+      - run: cmake -S tests/consumer -B consumer "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/sdk"
+      - run: cmake --build consumer --config Release --parallel
+      - run: ctest --test-dir consumer -C Release --output-on-failure
+
+  desktop:
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, bundled: 'ON'}
+          - {os: macos-latest, bundled: 'OFF'}
+    runs-on: ${{ matrix.os }}
+    env:
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_RENDER_DRIVER: software
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl-dev libegl-dev
+      - if: runner.os == 'macOS'
+        run: brew install sdl3 sdl3_image
+      - run: cmake -S . -B build -DKIT2D_USE_BUNDLED_SDL3=${{ matrix.bundled }} -DBUILD_TESTING=ON
+      - run: cmake --build build --parallel 3
+      - run: ctest --test-dir build --output-on-failure
+      - run: cmake --install build --prefix "$PWD/sdk"
+      - run: cmake -S tests/consumer -B consumer -DCMAKE_PREFIX_PATH="$PWD/sdk"
+      - run: cmake --build consumer --parallel
+      - run: ctest --test-dir consumer --output-on-failure
+
+  sanitizers:
+    strategy:
+      matrix:
+        sanitizer: ['address,undefined', thread]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DKIT2D_BACKEND=external -DKIT2D_ASYNC_ASSETS=ON -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS=-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer"
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  mobile:
+    strategy:
+      matrix:
+        include:
+          - {os: macos-latest, target: iOS}
+          - {os: ubuntu-24.04, target: Android}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.target == 'iOS'
+        run: cmake -S . -B build -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DKIT2D_USE_BUNDLED_SDL3=ON -DKIT2D_BUILD_EXAMPLE=ON
+      - if: matrix.target == 'Android'
+        run: cmake -S . -B build "-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DKIT2D_BUILD_EXAMPLE=ON
+      - run: cmake --build build --target bricks --parallel 3
+      - if: matrix.target == 'iOS'
+        run: test -s build/bricks.app/assets/collisions.json && test -s build/bricks.app/assets/level.txt
+
+  windows-shared-sdk:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DKIT2D_USE_BUNDLED_SDL3=ON -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DKIT2D_BUILD_EXAMPLE=OFF -DKIT2D_BUILD_ATLAS=OFF -DKIT2D_BUILD_COLLISION_EDITOR=OFF
+      - run: cmake --build build --config Release --parallel 3
+      - run: cmake --install build --config Release --prefix "${{ github.workspace }}/sdk"
+      - run: cmake -S tests/consumer -B consumer "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/sdk"
+      - run: cmake --build consumer --config Release --parallel
+      - shell: pwsh
+        run: |
+          $env:PATH = "$PWD/sdk/bin;$env:PATH"
+          ctest --test-dir consumer -C Release --output-on-failure

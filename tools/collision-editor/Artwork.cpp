@@ -1,5 +1,5 @@
 #include "Artwork.hpp"
-#include "CollisionJson.hpp"
+#include "AtlasManifest.hpp"
 
 #include <SDL3_image/SDL_image.h>
 
@@ -13,15 +13,18 @@
 namespace collision_editor {
     namespace {
 
-        using Json = kit2d::detail::CollisionJson;
         using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 
-        Surface readImage(const fs::path& path) {
+        Surface readImage(const fs::path& path, std::size_t& pixels) {
             const auto filename = path.u8string();
             auto* input = SDL_IOFromFile(filename.c_str(), "rb");
             Surface original { input ? IMG_Load_IO(input, true) : nullptr, SDL_DestroySurface };
             if (!original)
                 throw std::runtime_error { "Cannot load " + filename + ": " + SDL_GetError() };
+            if (original->w <= 0 || original->h <= 0 ||
+                    static_cast<std::size_t>(original->w) > pixels / original->h)
+                throw std::invalid_argument { "Artwork exceeds decoded pixel budget" };
+            pixels -= static_cast<std::size_t>(original->w) * original->h;
             Surface surface { SDL_ConvertSurface(original.get(), SDL_PIXELFORMAT_RGBA32),
                 SDL_DestroySurface };
             if (!surface)
@@ -52,7 +55,8 @@ namespace collision_editor {
             Artwork& artwork,
             SDL_Renderer* renderer,
             const fs::path& path,
-            const fs::path& logicalPath
+            const fs::path& logicalPath,
+            kit2d::ImportLimits& budget
         ) {
             auto name = (logicalPath.parent_path() / logicalPath.stem()).generic_u8string();
             const auto base = logicalPath.stem().u8string();
@@ -72,62 +76,33 @@ namespace collision_editor {
                     name.resize(name.size() - (base.size() - separator));
                 }
             }
-            auto image = readImage(path);
+            if (!budget.entries)
+                throw std::invalid_argument { "Too many artwork frames" };
+            --budget.entries;
+            auto image = readImage(path, budget.pixels);
             artwork[name].push_back(imageFrame(renderer, id, image.get()));
         }
 
-        const Json& field(const Json& json, const char* name) {
-            return std::get<Json::Object>(json.value).at(name);
-        }
-
-        int integer(const Json& json, int minimum = 0) {
-            const auto value = std::get<double>(json.value);
-            if (value < minimum || value > std::numeric_limits<int>::max() ||
-                std::floor(value) != value)
-                throw std::invalid_argument { "Atlas numbers must be integers in range" };
-            return static_cast<int>(value);
-        }
-
-        void appendAtlas(Artwork& artwork, SDL_Renderer* renderer, const fs::path& path) {
-            try {
-                const auto text = readText(path);
-                const auto manifest = kit2d::detail::CollisionJsonParser(text).parse();
-                if (integer(field(manifest, "version")) != 1)
-                    throw std::invalid_argument { "Unsupported atlas version" };
-                const auto& pages = std::get<Json::Array>(field(manifest, "pages").value);
-                const auto& regions = std::get<Json::Array>(field(manifest, "regions").value);
-                std::vector<Surface> images;
-                for (const auto& page : pages) {
-                    const auto& image = std::get<std::string>(field(page, "image").value);
-                    images.push_back(readImage(path.parent_path() / fs::u8path(image)));
-                    auto* surface = images.back().get();
-                    if (surface->w != integer(field(page, "width"), 1) ||
-                        surface->h != integer(field(page, "height"), 1))
-                        throw std::invalid_argument { "Atlas page dimensions differ from the image" };
-                    SDL_SetSurfaceBlendMode(surface, SDL_BLENDMODE_NONE);
-                }
-
-                for (const auto& region : regions) {
-                    const auto& name = std::get<std::string>(field(region, "name").value);
-                    if (name.empty())
-                        throw std::invalid_argument { "Atlas regions need a sprite name" };
-                    const auto& frame = field(region, "frame");
-                    kit2d::CollisionFrameId id;
-                    if (!std::holds_alternative<std::monostate>(frame.value))
-                        id = static_cast<std::uint32_t>(integer(frame));
-                    auto* page = images.at(integer(field(region, "page"))).get();
-                    SDL_Rect bounds { integer(field(region, "x")), integer(field(region, "y")),
-                        integer(field(region, "width"), 1), integer(field(region, "height"), 1) };
-                    if (bounds.w > page->w - bounds.x || bounds.h > page->h - bounds.y)
-                        throw std::invalid_argument { "Atlas region is outside its page" };
-                    Surface image { SDL_CreateSurface(bounds.w, bounds.h, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface };
-                    if (!image || !SDL_BlitSurface(page, &bounds, image.get(), nullptr))
-                        throw std::runtime_error { SDL_GetError() };
-                    artwork[name].push_back(imageFrame(renderer, id, image.get()));
-                }
-            } catch (const std::exception& error) {
-                throw std::runtime_error { "Cannot import atlas " + path.u8string() + ": " +
-                    error.what() };
+        void appendAtlas(Artwork& artwork, SDL_Renderer* renderer, const fs::path& path,
+            kit2d::ImportLimits& budget, bool trustedPages) {
+            const auto manifest = kit2d::detail::readAtlas(path, budget, trustedPages);
+            budget.entries -= manifest.pages.size() + manifest.regions.size();
+            std::vector<Surface> images;
+            for (const auto& page : manifest.pages) {
+                auto image = readImage(page.path, budget.pixels);
+                if (image->w != page.width || image->h != page.height)
+                    throw std::invalid_argument { "Decoded image differs from atlas dimensions" };
+                SDL_SetSurfaceBlendMode(image.get(), SDL_BLENDMODE_NONE);
+                images.push_back(std::move(image));
+            }
+            for (const auto& region : manifest.regions) {
+                const auto& b = region.bounds;
+                budget.pixels -= static_cast<std::size_t>(b.width) * b.height;
+                SDL_Rect bounds { b.x, b.y, b.width, b.height };
+                Surface image { SDL_CreateSurface(bounds.w, bounds.h, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface };
+                if (!image || !SDL_BlitSurface(images[region.page].get(), &bounds, image.get(), nullptr))
+                    throw std::runtime_error { SDL_GetError() };
+                artwork[region.name].push_back(imageFrame(renderer, region.frame, image.get()));
             }
         }
 
@@ -141,18 +116,19 @@ namespace collision_editor {
             extension == ".bmp";
     }
 
-    Artwork loadArtwork(SDL_Renderer* renderer, const std::vector<fs::path>& paths) {
+    Artwork loadArtwork(SDL_Renderer* renderer, const std::vector<fs::path>& paths,
+        kit2d::ImportLimits budget, bool trustedPages) {
         Artwork artwork;
         for (const auto& path : paths) {
             if (fs::is_directory(path)) {
                 for (const auto& file : fs::recursive_directory_iterator(path)) {
                     if (file.is_regular_file() && isImage(file.path()))
-                        appendImage(artwork, renderer, file.path(), fs::relative(file.path(), path));
+                        appendImage(artwork, renderer, file.path(), fs::relative(file.path(), path), budget);
                 }
             } else if (isImage(path)) {
-                appendImage(artwork, renderer, path, path.filename());
+                appendImage(artwork, renderer, path, path.filename(), budget);
             } else if (path.extension() == ".json") {
-                appendAtlas(artwork, renderer, path);
+                appendAtlas(artwork, renderer, path, budget, trustedPages);
             } else {
                 throw std::runtime_error { "Open a sprite image, image folder, or atlas.json" };
             }

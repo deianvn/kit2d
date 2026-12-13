@@ -1,6 +1,7 @@
 #ifndef KIT2D_CORE_KIT_HPP
 #define KIT2D_CORE_KIT_HPP
 
+#include "Export.hpp"
 #include <cstdint>
 #include <functional>
 #include "Point.hpp"
@@ -8,12 +9,17 @@
 
 namespace kit2d {
 
-    class Kit {
+    class KIT2D_CORE_API Kit {
     public:
         using KitRunnable = std::function<void(Kit&)>;
 
         Kit(uint32_t flags);
         ~Kit();
+        Kit(const Kit&) = delete;
+        Kit& operator=(const Kit&) = delete;
+        Kit(Kit&&) = delete;
+        Kit& operator=(Kit&&) = delete;
+        static Kit* current() noexcept;
 
         void run(KitRunnable kitRunnable);
         void delay(int milliseconds);
@@ -31,7 +37,7 @@ namespace kit2d {
             return getDisplayBounds(displayIndex);
         }
 
-        static Kit* DEFAULT;
+        [[deprecated("Use Kit::current()")]] static Kit* const& DEFAULT;
 
     private:
         void quit();

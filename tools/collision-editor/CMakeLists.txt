@@ -22,7 +22,7 @@ target_include_directories(collision-editor-model PRIVATE "${kit2d_source_dir}/s
 target_link_libraries(collision-editor-model PUBLIC kit2d-sprite)
 
 add_library(collision-editor-ui STATIC Artwork.cpp CanvasGeometry.cpp Editor.cpp EditorDraw.cpp Ui.cpp)
-target_include_directories(collision-editor-ui PRIVATE "${kit2d_source_dir}/src/sprite")
+target_include_directories(collision-editor-ui PRIVATE "${kit2d_source_dir}/src/core")
 target_link_libraries(collision-editor-ui PUBLIC collision-editor-model SDL3::SDL3 SDL3_image::SDL3_image)
 
 add_executable(collision-editor Main.cpp)

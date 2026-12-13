@@ -1,5 +1,60 @@
 # kit2d
 
+Kit2D is a C++17 library for 2D games. It provides window and input handling, sprite batching, audio, collision masks, and a small Stage/Actor scene API.
+
+## Run the Bricks example
+
+From a Kit2D checkout, use CMake 3.24 or newer and a C++17 compiler. The first bundled build downloads the pinned SDL3 and SDL3_image releases.
+
+```sh
+cmake -S . -B build -DKIT2D_USE_BUNDLED_SDL3=ON
+cmake --build build --parallel --config Release
+ctest --test-dir build -C Release --output-on-failure
+./build/bricks
+```
+
+With a multi-configuration generator the executable is under `build/Release/`. Bricks locates its assets relative to the executable. The portable game entry point is in [Bricks.cpp](example/Bricks.cpp), and its Stage is in [BricksStage.cpp](example/BricksStage.cpp).
+
+## Use Kit2D in a project
+
+Add the checkout with `add_subdirectory(path/to/kit2d)`, or install the desktop SDK with `cmake --install build --prefix /path/to/sdk` and configure your project with `-DCMAKE_PREFIX_PATH=/path/to/sdk`. For an installed SDK, a minimal game target looks like this.
+
+```cmake
+cmake_minimum_required(VERSION 3.24)
+project(my_game LANGUAGES CXX)
+find_package(Kit2D 0.7 CONFIG REQUIRED)
+kit2d_add_game(my-game ASSETS assets SOURCES main.cpp)
+```
+
+Implement `int kit2d::gameMain(int, char**)` in `main.cpp`. If you provide your own entry point, link the narrowest target you need with `target_link_libraries(my-game PRIVATE Kit2D::scene)`. The SDK exposes `Kit2D::core`, `Kit2D::sprite`, and `Kit2D::scene`. SDL builds also include `Kit2D::game-runtime`, which supplies the native entry point. The external backend requires a platform implementation from the application. A complete consumer, including its assets, is in [tests/consumer](tests/consumer).
+
+### Upgrading from 0.6
+
+Kit2D is pre-1.0. CMake package versions match within the same minor version. Rebuild the game and its backend against matching headers and libraries when upgrading. Public layouts changed in 0.7, including `AssetManager`, `TextureView`, and touch input.
+
+- Create one `Kit` and one live `Window` on the main thread. Pass the runtime by reference and use `Kit::current()` to look it up. `Kit::DEFAULT` is a deprecated read-only alias. Destroy each `Application` before its window. Create, draw and release graphics resources on that window's thread.
+- An ordinary `setStage` prepares the new stage before replacing the old one. A call from `update` takes effect after that callback returns. A request from `render` takes effect at the next update. During a callback the last request wins. An exception discards that callback's pending request. Accessing an application from a detached stage throws `std::logic_error`.
+- If rendering throws, `Application` discards pending batch geometry and restores the clip. Direct batch users can call `abort()` to discard an interrupted pass. Draws already submitted to the device remain submitted.
+- Press and release edges persist until the next input frame. An OS touch cancellation sets `Touch::canceled` and ends gesture capture. Invalid button or key codes are ignored and queries return false. A nonpositive `Kit::delay` returns immediately.
+- The first desktop game keeps its usual executable path. Additional games sharing that output directory get a separate `games/<target>/` directory for their executable and assets. Cross-builds default host tools and the example off. Set `KIT2D_BUILD_EXAMPLE`, `KIT2D_BUILD_ATLAS`, or `KIT2D_BUILD_COLLISION_EDITOR` to opt in.
+
+## Load assets
+
+Queue paths with `loadTexture`, `loadSound`, or `loadAtlas`. Producers may enqueue from other threads while the manager lives. Use `process()` on the creating thread to drain the queue, or call `processAsync()` and poll `ready()` on that thread each frame. With async support enabled, each poll advances at most one job. Sound decoding can run on a worker. Texture and atlas uploads run on the renderer thread and a large job can still occupy a frame. With async support disabled, `processAsync()` drains synchronously.
+
+A load error includes the failed path. Earlier successes remain accessible, the failed job stays queued, and `ready()` remains false. Fix the asset and call `process()` or `processAsync()` again to retry. Unknown IDs throw `std::out_of_range`. Register and retrieve assets on the manager's creating thread.
+
+```cpp
+auto path = kit2d::assetPath("vehicles/atlas.json");
+assets.loadAtlas(path.c_str());
+assets.process();
+kit2d::Sprite car { assets.getAtlas(path.c_str()).getRegion("car", 2) };
+```
+
+Atlas lookups use the packer's sprite name and exact numeric frame, including sparse IDs. Omit the frame for an unnumbered sprite. Missing regions throw. Runtime atlas pages are PNGs under the manifest directory.
+
+Collision JSON and atlas loaders accept an optional `kit2d::ImportLimits`. Defaults allow 16 MiB of JSON, 524,288 JSON values, 65,536 entries, 16,777,216 units of geometry work and 33,554,432 pixels. Atlas pixel accounting includes pages and region areas. Larger projects can pass explicit budgets to `Atlas` or `CollisionMasks::loadFromFile`. Use `readFile(assetPath("level.txt").c_str(), byteLimit)` for game data. On Android the pinned SDL backend tries an app-internal file with the same relative name before the APK asset. For saves, use an explicit `preferencePath()`.
+
 ## SpriteBatch
 
 `SpriteBatch` buffers configured `Sprite` objects and submits their textured
@@ -42,10 +97,7 @@ during a pass. These remain under the caller's control.
 
 ### Sprite configuration
 
-`TextureView` is kit2d's equivalent of a texture region: it refers to a texture
-and a pixel rectangle within it, without owning the texture. Assign it when
-constructing a `Sprite` or with `setTextureView()`. Keep textures alive while a
-sprite uses them.
+`TextureView` retains the texture resource for its pixel rectangle. Reloading, moving, or destroying the original `Texture` keeps existing views and queued draws valid for the original image. Call `setTexture` or create a new view to show the replacement image. Rendering still requires the original live device.
 
 A sprite owns its position, size, origin, scale, rotation, and tint. Configure
 those properties before passing it to the batch. Negative scale mirrors a sprite.
@@ -176,8 +228,7 @@ and preserve fractional-frame progress.
 without changing the sprite's configuration or position.
 `setTextureViews()` replaces the sequence and restarts it from the first frame;
 `setTextureView()` switches back to a static sprite. Empty sequences draw nothing,
-and single-view sprites remain static. Views do not own their textures, so keep
-the underlying textures alive while the sprite uses them.
+and single-view sprites remain static. Each view retains its frame resource.
 
 ## Sprite collision contract
 
@@ -551,8 +602,8 @@ and `BUILD_TESTING=OFF`. Link the game and its backend implementation with
 audio need their own `Audio` implementation. Build `atlas` separately on the host
 for asset preparation.
 
-`KIT2D_ASYNC_ASSETS=OFF` removes the threaded asset loader dependency.
-It is the default for external backends. In that configuration,
+`KIT2D_ASYNC_ASSETS=OFF` disables background sound decoding.
+It is the default for external backends. A single-threaded toolchain can build this configuration without a threads library and must enqueue and access assets on its only thread. In that configuration,
 `AssetManager::processAsync()` processes the queue synchronously.
 
 ## Building
@@ -566,18 +617,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-To build and run only the example from the repository root:
-
-```sh
-mkdir -p build
-cd build
-cmake ..
-cmake --build . --target bricks
-./bricks
-```
-
-Run from the build directory so the game can read the copied level and collision
-assets.
+For the pinned dependency build and example launch command, see [Run the Bricks example](#run-the-bricks-example). A bundled build verifies archive hashes and publishes completed sources under `KIT2D_DEPENDENCY_DIR/verified`. To supply local sources explicitly, set both `KIT2D_SDL_SOURCE_DIR` and `KIT2D_SDL_IMAGE_SOURCE_DIR`. For an offline verified build, place the pinned release archives in `KIT2D_DEPENDENCY_DIR`.
 
 ### Portable game entry
 

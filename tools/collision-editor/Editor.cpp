@@ -1,5 +1,5 @@
 #include "Editor.hpp"
-#include "CollisionJson.hpp"
+#include "AssetJson.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,8 +40,8 @@ namespace collision_editor {
 
         bool atlasManifest(const fs::path& path) {
             const auto contents = readText(path);
-            const auto json = kit2d::detail::CollisionJsonParser(contents).parse();
-            using Json = kit2d::detail::CollisionJson;
+            const auto json = kit2d::detail::AssetJsonParser(contents).parse();
+            using Json = kit2d::detail::AssetJson;
             const auto* fields = std::get_if<Json::Object>(&json.value);
             return fields && fields->count("pages") && fields->count("regions");
         }
@@ -54,12 +54,12 @@ namespace collision_editor {
 
     }
 
-    Editor::Editor(SDL_Window* window, SDL_Renderer* renderer)
-        : window(window), renderer(renderer), ui(renderer) {
+    Editor::Editor(SDL_Window* window, SDL_Renderer* renderer, bool trustedPages)
+        : window(window), renderer(renderer), trustedPages(trustedPages), ui(renderer) {
     }
 
     void Editor::openArtwork(const std::vector<fs::path>& paths) {
-        auto loaded = loadArtwork(renderer, paths);
+        auto loaded = loadArtwork(renderer, paths, {}, trustedPages);
         artwork = std::move(loaded);
         const auto found = artwork.find(sprite);
         if (found == artwork.end())

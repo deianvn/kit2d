@@ -36,7 +36,8 @@ namespace kit2d {
         const platform::TextureResource* getResource() const;
 
     private:
-        std::unique_ptr<platform::TextureResource> resource;
+        friend class TextureView;
+        std::shared_ptr<platform::TextureResource> resource;
     };
 
 }

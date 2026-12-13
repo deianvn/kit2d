@@ -71,7 +71,11 @@ namespace kit2d::platform {
             int deltaX,
             int deltaY
         ) {
-            input.touchUp(id, x, y, deltaX, deltaY);
+            input.touchUp(id, x, y, deltaX, deltaY, false);
+        }
+
+        void touchCancel(std::int64_t id, int x, int y, int dx, int dy) {
+            input.touchUp(id, x, y, dx, dy, true);
         }
 
         void setControllerConnected(std::size_t index, bool connected) {

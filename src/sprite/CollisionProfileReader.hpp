@@ -19,7 +19,8 @@ namespace kit2d::detail {
     using CollisionProfileConsumer =
         std::function<void(const std::string&, ParsedCollisionProfile&&)>;
 
-    void readCollisionProfiles(std::string_view json, const CollisionProfileConsumer& consume);
+    void readCollisionProfiles(std::string_view json, const CollisionProfileConsumer& consume,
+        const ImportLimits& limits = {});
 
 }
 

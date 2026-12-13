@@ -53,7 +53,17 @@ namespace kit2d {
 
     void SpriteBatch::end() {
         requireDrawing();
-        flush();
+        try {
+            flush();
+        } catch (...) {
+            abort();
+            throw;
+        }
+        abort();
+    }
+
+    void SpriteBatch::abort() noexcept {
+        vertices.clear();
         graphics = nullptr;
         lastTexture = {};
     }
@@ -110,15 +120,18 @@ namespace kit2d {
         for (std::size_t offset = 0; offset < count; offset += 4) {
             if (texture.resource != lastTexture.resource || vertices.size() == capacity * 4)
                 flush();
-            lastTexture = texture;
+            if (texture.resource != lastTexture.resource)
+                lastTexture = texture;
             if (projection) {
+                std::array<Vertex, 4> quad;
                 for (std::size_t i = 0; i < 4; ++i) {
                     Vertex vertex = source[offset + i];
                     const Vec2 projected = projection({ vertex.x, vertex.y });
                     vertex.x = projected.x;
                     vertex.y = projected.y;
-                    vertices.push_back(vertex);
+                    quad[i] = vertex;
                 }
+                vertices.insert(vertices.end(), quad.begin(), quad.end());
             } else {
                 vertices.insert(vertices.end(), source + offset, source + offset + 4);
             }

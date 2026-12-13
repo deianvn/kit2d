@@ -5,14 +5,22 @@
 
 namespace kit2d {
 
-    Kit* Kit::DEFAULT = nullptr;
+    namespace {
+        Kit* activeKit = nullptr;
+    }
+
+    Kit* const& Kit::DEFAULT = activeKit;
+
+    Kit* Kit::current() noexcept {
+        return activeKit;
+    }
 
     Kit::Kit(uint32_t flags) {
-        if (Kit::DEFAULT != nullptr) {
+        if (activeKit != nullptr) {
             throw std::runtime_error { "Single instance is allowed" };
         }
         platform::initialize(flags);
-        Kit::DEFAULT = this;
+        activeKit = this;
     }
 
     Kit::~Kit() {
@@ -24,12 +32,13 @@ namespace kit2d {
     }
 
     void Kit::quit() {
-        Kit::DEFAULT = nullptr;
+        activeKit = nullptr;
         platform::shutdown();
     }
 
     void Kit::delay(int milliseconds) {
-        platform::delay(milliseconds);
+        if (milliseconds > 0)
+            platform::delay(milliseconds);
     }
 
     int Kit::countDisplays() {

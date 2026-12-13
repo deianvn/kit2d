@@ -144,6 +144,7 @@ namespace kit2d {
         bool active { false };
         bool justPressed { false };
         bool justReleased { false };
+        bool canceled { false };
     };
 
     class Controller {
@@ -195,7 +196,7 @@ namespace kit2d {
         void scrollMouse(int x, int y);
         void touchDown(int64_t id, int x, int y);
         void touchMove(int64_t id, int x, int y, int deltaX, int deltaY);
-        void touchUp(int64_t id, int x, int y, int deltaX, int deltaY);
+        void touchUp(int64_t id, int x, int y, int deltaX, int deltaY, bool canceled);
         void setControllerConnected(std::size_t index, bool connected);
         void setControllerPressed(std::size_t index, ControllerButton button, bool pressed);
         Touch* findTouch(int64_t id);

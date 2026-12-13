@@ -14,15 +14,15 @@ namespace {
 namespace kit2d {
 
     bool Keyboard::isPressed(Key key) const {
-        return key != Key::Unknown && pressed[index(key)];
+        return key != Key::Unknown && index(key) < pressed.size() && pressed[index(key)];
     }
 
     bool Keyboard::isJustPressed(Key key) const {
-        return key != Key::Unknown && justPressed[index(key)];
+        return key != Key::Unknown && index(key) < pressed.size() && justPressed[index(key)];
     }
 
     bool Keyboard::isJustReleased(Key key) const {
-        return key != Key::Unknown && justReleased[index(key)];
+        return key != Key::Unknown && index(key) < pressed.size() && justReleased[index(key)];
     }
 
     void Keyboard::beginFrame() {
@@ -31,28 +31,28 @@ namespace kit2d {
     }
 
     void Keyboard::setPressed(Key key, bool isPressed, bool repeated) {
-        if (key == Key::Unknown)
+        if (key == Key::Unknown || index(key) >= pressed.size())
             return;
         const auto keyIndex = index(key);
         if (isPressed) {
-            justPressed[keyIndex] = !pressed[keyIndex] && !repeated;
+            justPressed[keyIndex] |= !pressed[keyIndex] && !repeated;
             pressed[keyIndex] = true;
         } else {
-            justReleased[keyIndex] = pressed[keyIndex];
+            justReleased[keyIndex] |= pressed[keyIndex];
             pressed[keyIndex] = false;
         }
     }
 
     bool Mouse::isPressed(MouseButton button) const {
-        return pressed[index(button)];
+        return index(button) < pressed.size() && pressed[index(button)];
     }
 
     bool Mouse::isJustPressed(MouseButton button) const {
-        return justPressed[index(button)];
+        return index(button) < pressed.size() && justPressed[index(button)];
     }
 
     bool Mouse::isJustReleased(MouseButton button) const {
-        return justReleased[index(button)];
+        return index(button) < pressed.size() && justReleased[index(button)];
     }
 
     void Mouse::beginFrame() {
@@ -71,11 +71,13 @@ namespace kit2d {
 
     void Mouse::setPressed(MouseButton button, bool isPressed) {
         const auto buttonIndex = index(button);
+        if (buttonIndex >= pressed.size())
+            return;
         if (isPressed) {
-            justPressed[buttonIndex] = !pressed[buttonIndex];
+            justPressed[buttonIndex] |= !pressed[buttonIndex];
             pressed[buttonIndex] = true;
         } else {
-            justReleased[buttonIndex] = pressed[buttonIndex];
+            justReleased[buttonIndex] |= pressed[buttonIndex];
             pressed[buttonIndex] = false;
         }
     }
@@ -85,15 +87,15 @@ namespace kit2d {
     }
 
     bool Controller::isPressed(ControllerButton button) const {
-        return pressed[index(button)];
+        return index(button) < pressed.size() && pressed[index(button)];
     }
 
     bool Controller::isJustPressed(ControllerButton button) const {
-        return justPressed[index(button)];
+        return index(button) < pressed.size() && justPressed[index(button)];
     }
 
     bool Controller::isJustReleased(ControllerButton button) const {
-        return justReleased[index(button)];
+        return index(button) < pressed.size() && justReleased[index(button)];
     }
 
     void Controller::beginFrame() {
@@ -114,11 +116,13 @@ namespace kit2d {
         if (!connected)
             return;
         const auto buttonIndex = index(button);
+        if (buttonIndex >= pressed.size())
+            return;
         if (isPressed) {
-            justPressed[buttonIndex] = !pressed[buttonIndex];
+            justPressed[buttonIndex] |= !pressed[buttonIndex];
             pressed[buttonIndex] = true;
         } else {
-            justReleased[buttonIndex] = pressed[buttonIndex];
+            justReleased[buttonIndex] |= pressed[buttonIndex];
             pressed[buttonIndex] = false;
         }
     }
@@ -203,7 +207,7 @@ namespace kit2d {
         touch->delta.y += deltaY;
     }
 
-    void Input::touchUp(int64_t id, int x, int y, int deltaX, int deltaY) {
+    void Input::touchUp(int64_t id, int x, int y, int deltaX, int deltaY, bool canceled) {
         Touch* touch = findTouch(id);
         if (!touch)
             return;
@@ -212,6 +216,7 @@ namespace kit2d {
         touch->delta.y += deltaY;
         touch->active = false;
         touch->justReleased = true;
+        touch->canceled = canceled;
     }
 
     void Input::setControllerConnected(std::size_t controllerIndex, bool connected) {
@@ -230,7 +235,7 @@ namespace kit2d {
 
     Touch* Input::findTouch(int64_t id) {
         for (auto& touch : touches) {
-            if (touch.id == id)
+            if (touch.active && touch.id == id)
                 return &touch;
         }
         return nullptr;

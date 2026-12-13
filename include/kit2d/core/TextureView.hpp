@@ -22,7 +22,7 @@ namespace kit2d {
         friend class Graphics;
         friend class SpriteBatch;
 
-        const platform::TextureResource* resource { nullptr };
+        std::shared_ptr<const platform::TextureResource> resource;
         Rect rect;
     };
 

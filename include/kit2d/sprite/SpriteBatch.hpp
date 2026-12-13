@@ -21,6 +21,7 @@ namespace kit2d {
         void clearProjection();
         bool hasProjection() const;
         void end();
+        void abort() noexcept;
         void flush();
         bool isDrawing() const;
         void enableBlending();

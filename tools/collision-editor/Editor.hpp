@@ -11,7 +11,7 @@ namespace collision_editor {
 
     class Editor {
     public:
-        Editor(SDL_Window* window, SDL_Renderer* renderer);
+        Editor(SDL_Window* window, SDL_Renderer* renderer, bool trustedPages = false);
         void openArtwork(const std::vector<fs::path>& paths);
         void openMasks(const fs::path& path);
         void run();
@@ -33,6 +33,7 @@ namespace collision_editor {
 
         SDL_Window* window;
         SDL_Renderer* renderer;
+        bool trustedPages;
         Ui ui;
         Artwork artwork;
         Document document;

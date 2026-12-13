@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Vec2.hpp"
+#include "../core/ImportLimits.hpp"
 
 namespace kit2d {
 
@@ -98,6 +99,8 @@ namespace kit2d {
     public:
         static CollisionMasks loadFromFile(const char* path);
         static CollisionMasks fromJson(std::string_view json);
+        static CollisionMasks loadFromFile(const char* path, const ImportLimits& limits);
+        static CollisionMasks fromJson(std::string_view json, const ImportLimits& limits);
         std::shared_ptr<const CollisionProfile> getProfile(std::string_view name) const;
 
     private:

@@ -1,11 +1,12 @@
 #ifndef KIT2D_CORE_FLAGS_HPP
 #define KIT2D_CORE_FLAGS_HPP
 
+#include "Export.hpp"
 #include <cstdint>
 
 namespace kit2d {
 
-    class Flags {
+    class KIT2D_CORE_API Flags {
     public:
         const static uint32_t INIT_TIMER, INIT_AUDIO, INIT_VIDEO, INIT_JOYSTICK, INIT_HAPTIC,
             INIT_GAMECONTROLLER, INIT_EVENTS, INIT_EVERYTHING, INIT_NOPARACHUTE, WINDOW_FULLSCREEN,

@@ -2,20 +2,9 @@
 #define KIT2D_CORE_ASSET_MANAGER_HPP
 
 #include <map>
-#include <queue>
+#include <memory>
 #include <string>
-#include <functional>
 
-#ifndef KIT2D_ASYNC_ASSETS
-#define KIT2D_ASYNC_ASSETS 1
-#endif
-
-#if KIT2D_ASYNC_ASSETS
-#include <atomic>
-#include <future>
-#endif
-
-#include "Window.hpp"
 #include "Texture.hpp"
 #include "TextureView.hpp"
 #include "Atlas.hpp"
@@ -31,6 +20,9 @@ namespace kit2d {
         AssetManager();
         virtual ~AssetManager();
 
+        AssetManager(const AssetManager&) = delete;
+        AssetManager& operator=(const AssetManager&) = delete;
+
         void process();
         void processAsync();
         bool ready();
@@ -44,18 +36,11 @@ namespace kit2d {
 
         void addAtlas(const char* id, Atlas atlas);
         void loadAtlas(const char* path);
+        const Atlas& getAtlas(const char* id) const;
 
     private:
-        TextureMap textureMap;
-        AtlasMap atlasMap;
-        std::map<std::string, Sound> soundMap;
-        std::queue<std::function<void()>> processes {};
-#if KIT2D_ASYNC_ASSETS
-        std::atomic<bool> processing { false };
-        std::future<void> asyncFuture;
-#else
-        bool processing { false };
-#endif
+        struct Impl;
+        std::unique_ptr<Impl> impl;
     };
 
 }

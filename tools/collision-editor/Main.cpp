@@ -8,7 +8,7 @@
 namespace {
 
     constexpr char usage[] =
-        "Usage: collision-editor [--masks COLLISIONS.JSON] [IMAGE | FOLDER | ATLAS.JSON ...]\n"
+        "Usage: collision-editor [--trusted-atlas-pages] [--masks COLLISIONS.JSON] [IMAGE | FOLDER | ATLAS.JSON ...]\n"
         "Open sprite frames and edit Kit2D collision masks.\n";
 
     struct Sdl {
@@ -29,6 +29,7 @@ int main(int argc, char** argv) {
     try {
         using namespace collision_editor;
         fs::path masks;
+        bool trustedPages = false;
         std::vector<fs::path> artwork;
         for (int i = 1; i < argc; ++i) {
             const std::string_view argument = argv[i];
@@ -36,7 +37,9 @@ int main(int argc, char** argv) {
                 std::cout << usage;
                 return 0;
             }
-            if (argument == "--masks" && i + 1 < argc) {
+            if (argument == "--trusted-atlas-pages") {
+                trustedPages = true;
+            } else if (argument == "--masks" && i + 1 < argc) {
                 masks = fs::u8path(argv[++i]);
             } else if (!argument.empty() && argument.front() != '-') {
                 artwork.push_back(fs::u8path(argument));
@@ -60,7 +63,7 @@ int main(int argc, char** argv) {
         SDL_SetRenderVSync(renderer.get(), 1);
         SDL_SetRenderDrawBlendMode(renderer.get(), SDL_BLENDMODE_BLEND);
 
-        Editor editor { window.get(), renderer.get() };
+        Editor editor { window.get(), renderer.get(), trustedPages };
         if (!artwork.empty())
             editor.openArtwork(artwork);
         if (!masks.empty())
