@@ -80,10 +80,18 @@ int main() {
         kit2d::AssetManager assets;
         assets.loadSound(file.path);
         assets.process();
-        const auto once = audio.play(assets.getSound(file.path));
+        const auto& sample = assets.getSound(file.path);
+        const auto loop = audio.play(sample, 0.5f, true);
+        const auto once = audio.play(sample);
+        const auto another = audio.play(sample);
         for (int i = 0; i < 100 && audio.isPlaying(once); ++i)
             SDL_Delay(5);
-        test::check(!audio.isPlaying(once), "One-shot playback must finish");
+        for (int i = 0; i < 100 && audio.isPlaying(another); ++i)
+            SDL_Delay(5);
+        test::check(!audio.isPlaying(once) && !audio.isPlaying(another) && audio.isPlaying(loop),
+            "Finishing adjacent one-shots must preserve the active loop");
+        audio.resume(once);
+        test::check(!audio.isPlaying(once), "A finished playback cannot be resumed");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

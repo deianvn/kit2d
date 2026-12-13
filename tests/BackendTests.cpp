@@ -17,6 +17,8 @@ namespace {
         int draws { 0 };
         int presents { 0 };
         int updates { 0 };
+        bool exercisePacing { false };
+        int idleWaits { 0 };
     } state;
 
     void check(bool condition, const char* message) {
@@ -109,12 +111,28 @@ namespace {
 
         bool pollInput(InputWriter& input) override {
             ++frame;
+            if (state.exercisePacing) {
+                if (frame == 3 || frame == 6)
+                    state.time += 2.0;
+                check(frame <= 6, "Paced loop failed to stop");
+                return true;
+            }
             state.time += 1.0 / 60.0;
             if (frame == 1)
                 input.setControllerPressed(0, ControllerButton::A, true);
             if (frame == 3)
                 input.setControllerPressed(0, ControllerButton::A, false);
             return frame < 4;
+        }
+
+        DisplayActivity takeActivity() override {
+            if (state.exercisePacing) {
+                if (frame == 2 || frame == 3)
+                    return DisplayActivity::Suspended;
+                if (frame == 4 || frame == 6)
+                    return DisplayActivity::Resumed;
+            }
+            return DisplayActivity::Active;
         }
 
     private:
@@ -171,7 +189,10 @@ namespace kit2d::platform {
     void shutdown() noexcept {
     }
 
-    void delay(int) {
+    void delay(int milliseconds) {
+        state.time += milliseconds / 1000.0;
+        if (milliseconds == 50)
+            ++state.idleWaits;
     }
 
     double timeSeconds() {
@@ -209,11 +230,29 @@ int main() {
         Kit kit { Flags::INIT_VIDEO | Flags::INIT_GAMECONTROLLER };
         const auto bounds = kit.getDisplayBounds();
         Window window { "test", 0, 0, bounds.width, bounds.height, Flags::WINDOW_HIDDEN };
+        window.setFrameRateLimit(0);
         Application application { window };
         application.setStage(std::make_unique<TestStage>(application));
         application.play();
         check(state.updates == 3 && state.draws == 2 && state.presents == 2,
             "Closing the application must stop frame submission");
+
+        state.exercisePacing = true;
+        Window paced { "paced", 0, 0, bounds.width, bounds.height, 0 };
+        paced.setFrameRateLimit(50);
+        std::vector<float> deltas;
+        int renders = 0;
+        paced.onUpdate([&](float delta) {
+            deltas.push_back(delta);
+            if (deltas.size() == 4)
+                paced.close();
+        });
+        paced.onRender([&](Graphics&) { ++renders; });
+        paced.loop();
+        check(renders == 3 && state.idleWaits == 2, "Suspended frames should sleep and skip rendering");
+        check(deltas.size() == 4 && deltas[1] == 0.0f && deltas[3] == 0.0f,
+            "Resume should discard elapsed time even between consecutive polls");
+        check(std::abs(deltas[2] - 0.02f) < 0.0011f, "Frame limit must sleep for the remaining frame time");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

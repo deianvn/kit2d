@@ -9,6 +9,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <stdexcept>
+#include <utility>
 
 namespace kit2d {
     namespace detail {
@@ -73,14 +74,27 @@ namespace kit2d {
             const float radians = std::fmod(rotation, 360.0f) * 0.017453292519943295f;
             const float cosine = std::cos(radians);
             const float sine = std::sin(radians);
-            const std::array<Vec2, 4> corners { { { 0.0f, 0.0f }, { width, 0.0f },
-                { width, height }, { 0.0f, height } } };
+            float left = -originX * scaleX;
+            float right = (width - originX) * scaleX;
+            float top = -originY * scaleY;
+            float bottom = (height - originY) * scaleY;
+            // Keep the winding and shared triangle diagonal stable when a sprite is mirrored.
+            if (scaleX < 0.0f) {
+                std::swap(left, right);
+                std::swap(u, u2);
+            }
+            if (scaleY < 0.0f) {
+                std::swap(top, bottom);
+                std::swap(v, v2);
+            }
+            const std::array<Vec2, 4> corners { { { left, top }, { right, top },
+                { right, bottom }, { left, bottom } } };
             const std::array<Vec2, 4> coordinates { { { u, v }, { u2, v }, { u2, v2 },
                 { u, v2 } } };
             std::array<Vertex, 4> vertices {};
             for (std::size_t i = 0; i < vertices.size(); ++i) {
-                const float localX = (corners[i].x - originX) * scaleX;
-                const float localY = (corners[i].y - originY) * scaleY;
+                const float localX = corners[i].x;
+                const float localY = corners[i].y;
                 const float worldX = x + originX + localX * cosine - localY * sine;
                 const float worldY = y + originY + localX * sine + localY * cosine;
                 requireFinite({ worldX, worldY });

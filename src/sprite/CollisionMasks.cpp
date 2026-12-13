@@ -1,6 +1,7 @@
 #include "kit2d/sprite/CollisionMasks.hpp"
 #include "CollisionGeometry.hpp"
 #include "CollisionJson.hpp"
+#include "CollisionProfileReader.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -17,7 +18,7 @@ namespace kit2d {
 
         using Json = detail::CollisionJson;
         constexpr std::array<std::string_view, 4> names { "simple", "compound", "vector", "pixel" };
-        using Layers = std::array<std::optional<CollisionLayerData>, names.size()>;
+        using Layers = detail::CollisionLayers;
 
         struct Node {
             const Json& json;
@@ -302,34 +303,43 @@ namespace kit2d {
         return *value && !std::holds_alternative<std::monostate>(**value) ? &**value : nullptr;
     }
 
-    CollisionMasks CollisionMasks::fromJson(std::string_view json) {
+    void detail::readCollisionProfiles(std::string_view json, const CollisionProfileConsumer& consume) {
         const auto data = detail::CollisionJsonParser(json).parse();
         const Node root { data, "collisions" };
         root.keys({ "version", "sprites" });
         if (root.member("version").integer() != 1)
             root.member("version").fail("unsupported schema version");
         const auto sprites = root.member("sprites");
-        CollisionMasks result;
         for (const auto& entry : sprites.object()) {
             const auto sprite = sprites.child(entry.second, entry.first);
             if (entry.first.empty())
                 sprite.fail("sprite name must not be empty");
             sprite.keys({ "shared", "frames" });
-            auto profile = std::make_shared<CollisionProfile>();
-            profile->name = entry.first;
+            ParsedCollisionProfile profile;
             const auto shared = sprite.object().find("shared");
             if (shared != sprite.object().end())
-                profile->shared = layers(sprite.child(shared->second, "shared"));
+                profile.shared = layers(sprite.child(shared->second, "shared"));
             const auto overrides = sprite.object().find("frames");
             if (overrides != sprite.object().end()) {
                 const auto frames = sprite.child(overrides->second, "frames");
                 for (const auto& frame : frames.object()) {
                     const auto node = frames.child(frame.second, frame.first);
-                    profile->frames.emplace(parseFrameId(frame.first, node), layers(node));
+                    profile.frames.emplace(parseFrameId(frame.first, node), layers(node));
                 }
             }
-            result.profiles.emplace(entry.first, std::move(profile));
+            consume(entry.first, std::move(profile));
         }
+    }
+
+    CollisionMasks CollisionMasks::fromJson(std::string_view json) {
+        CollisionMasks result;
+        detail::readCollisionProfiles(json, [&](const std::string& name, detail::ParsedCollisionProfile&& parsed) {
+            auto profile = std::make_shared<CollisionProfile>();
+            profile->name = name;
+            profile->shared = std::move(parsed.shared);
+            profile->frames = std::move(parsed.frames);
+            result.profiles.emplace(name, std::move(profile));
+        });
         return result;
     }
 

@@ -57,7 +57,8 @@ namespace kit2d {
     }
 
     Vec2 Viewport::project(const Vec2& world) const {
-        return getProjection()(world);
+        const auto point = camera.project(world);
+        return { point.x + screenBounds.x, point.y + screenBounds.y };
     }
 
     Vec2 Viewport::unproject(const Vec2& screen) const {

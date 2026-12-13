@@ -1,5 +1,5 @@
 #include "Document.hpp"
-#include "CollisionJson.hpp"
+#include "CollisionProfileReader.hpp"
 
 #include <fstream>
 #include <iomanip>
@@ -10,12 +10,12 @@
 #include <sstream>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 
 namespace collision_editor {
     namespace {
 
         using namespace kit2d;
-        using Json = kit2d::detail::CollisionJson;
 
         void writeString(std::ostream& out, std::string_view value) {
             out << '"';
@@ -148,17 +148,6 @@ namespace collision_editor {
             out << '}';
         }
 
-        void readLayers(const Json& json, const CollisionProfile& profile, CollisionFrameId id,
-            Layers& layers) {
-            const auto& object = std::get<Json::Object>(json.value);
-            for (std::size_t i = 0; i < layerKeys.size(); ++i) {
-                if (object.find(layerKeys[i]) == object.end())
-                    continue;
-                const auto* data = profile.getLayer(static_cast<CollisionLayer>(i), id);
-                layers[i] = data ? *data : CollisionLayerData {};
-            }
-        }
-
     }
 
     Layers& Profile::edit(kit2d::CollisionFrameId frame) {
@@ -195,28 +184,11 @@ namespace collision_editor {
     }
 
     Document Document::open(const fs::path& path) {
-        const auto text = readText(path);
-        const auto validated = kit2d::CollisionMasks::fromJson(text);
-        // The runtime provides resolved layers. Read the explicit JSON keys to preserve inheritance.
-        const auto json = kit2d::detail::CollisionJsonParser(text).parse();
-        const auto& root = std::get<Json::Object>(json.value);
-        const auto& sprites = std::get<Json::Object>(root.at("sprites").value);
         Document document;
-        for (const auto& entry : sprites) {
-            const auto source = validated.getProfile(entry.first);
-            auto& profile = document.profiles[entry.first];
-            const auto& fields = std::get<Json::Object>(entry.second.value);
-            const auto shared = fields.find("shared");
-            if (shared != fields.end())
-                readLayers(shared->second, *source, {}, profile.shared);
-            const auto frames = fields.find("frames");
-            if (frames == fields.end())
-                continue;
-            for (const auto& frame : std::get<Json::Object>(frames->second.value)) {
-                const auto id = static_cast<std::uint32_t>(std::stoull(frame.first));
-                readLayers(frame.second, *source, id, profile.frames[id]);
-            }
-        }
+        kit2d::detail::readCollisionProfiles(readText(path),
+            [&](const std::string& name, kit2d::detail::ParsedCollisionProfile&& parsed) {
+                document.profiles.emplace(name, Profile { std::move(parsed.shared), std::move(parsed.frames) });
+            });
         return document;
     }
 

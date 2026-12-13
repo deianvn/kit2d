@@ -384,6 +384,8 @@ audio.setVolume(0.5f); // Master volume.
 Volumes range from zero to one. `isPlaying(playback)` returns false for paused,
 finished, or stopped instances. Playback IDs belong to the Audio instance that
 created them; stale IDs safely do nothing. `stopAll()` stops every instance.
+Completed one-shots leave the mixer immediately. A sleeping cleanup thread releases
+their sample references outside the audio callback, even when playback stays idle.
 Playing instances retain their sample data if the source Sound is destroyed or
 reloaded. Sounds are decoded fully into memory as 48 kHz stereo floating-point
 samples; this API is intended for effects and short loops, not streamed music.
@@ -391,6 +393,15 @@ samples; this API is intended for effects and short loops, not streamed music.
 AssetManager supports queued `loadSound(path)`, followed by `process()` and
 `getSound(path)`. Device access is synchronized with the audio callback. Use
 resource loading on the application thread and finish playback before destroying Kit.
+
+## Frame pacing
+
+A new Window targets 60 frames per second. Call `window.setFrameRateLimit(30)`
+to use a different cap, or pass `0` for uncapped rendering. SDL windows pause
+updates and rendering while minimized or while the mobile app is in the background.
+The first update after resuming receives a zero delta so paused time does not advance
+the simulation. External display backends can report these transitions through
+`Display::takeActivity()`.
 
 ## Input
 

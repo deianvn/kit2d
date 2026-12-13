@@ -171,6 +171,9 @@ namespace {
         verticalFlip.setSize(2.0f, 2.0f);
         verticalFlip.setOrigin(0.0f, 1.0f);
         verticalFlip.setScale(1.0f, -1.0f);
+        kit2d::Sprite bothAxes { kit2d::TextureView { atlas } };
+        bothAxes.setPosition(20.0f, 4.0f);
+        bothAxes.setScale(-1.0f, -1.0f);
 
         kit2d::SpriteBatch batch;
         batch.begin(fixture.graphics);
@@ -179,9 +182,10 @@ namespace {
         batch.draw(stretched);
         batch.draw(horizontalFlip);
         batch.draw(verticalFlip);
+        batch.draw(bothAxes);
         batch.end();
         check(
-            batch.renderCalls == 1 && batch.maxSpritesInBatch == 5,
+            batch.renderCalls == 1 && batch.maxSpritesInBatch == 6,
             "Sprites using one atlas must share a geometry submission"
         );
         checkColor(fixture.pixel(0, 0), { 255, 0, 0, 255 }, "Sprites must retain full texture UVs");
@@ -201,6 +205,11 @@ namespace {
             fixture.pixel(14, 0), { 0, 0, 255, 255 },
             "Negative Y scale must mirror a sprite"
         );
+
+        checkColor(fixture.pixel(18, 2), { 255, 255, 255, 255 },
+            "A two-axis mirror must place the last texel around the requested origin");
+        checkColor(fixture.pixel(19, 3), { 255, 0, 0, 255 },
+            "A two-axis mirror must preserve the opposite texel");
 
         kit2d::Sprite invalid { kit2d::TextureView { atlas, { 1, 1, 2, 2 } } };
         batch.begin(fixture.graphics);

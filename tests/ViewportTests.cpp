@@ -54,9 +54,15 @@ namespace {
         camera.zoom = 0.45f;
         camera.rotation = 23.0f;
         viewport.update(800, 600);
+        const auto snapshot = viewport.getProjection();
+        const kit2d::Vec2 point { 32, 47 };
+        const auto beforeResize = viewport.project(point);
+        checkNear(beforeResize, snapshot(point));
         checkNear(viewport.unproject(viewport.project({ 32.0f, 47.0f })),
             { 32.0f, 47.0f });
         viewport.update(600, 900);
+        checkNear(snapshot(point), beforeResize);
+        checkNear(viewport.getProjection()(point), viewport.project(point));
         test::check(camera.zoom == 0.45f && camera.rotation == 23.0f,
             "Resize must preserve camera animation state");
         checkNear(viewport.project(camera.position), { 300.0f, 450.0f });

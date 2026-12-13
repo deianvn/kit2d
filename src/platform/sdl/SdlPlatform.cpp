@@ -5,6 +5,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <array>
+#include <atomic>
 #include <optional>
 
 namespace kit2d::platform {
@@ -207,8 +208,11 @@ namespace kit2d::platform {
             Rect getBounds() const override;
             RenderDevice& getRenderer() override;
             bool pollInput(InputWriter& input) override;
+            DisplayActivity takeActivity() override;
 
         private:
+            static bool SDLCALL watchActivity(void* userdata, SDL_Event* event);
+            std::atomic<DisplayActivity> appActivity { DisplayActivity::Active };
             void openController(SDL_JoystickID instanceId, InputWriter& input);
             void closeController(SDL_JoystickID instanceId, InputWriter& input);
             std::size_t controllerIndex(SDL_JoystickID instanceId) const;
@@ -226,6 +230,8 @@ namespace kit2d::platform {
         )
             : window(createWindow(title, bounds, flags), SDL_DestroyWindow),
               renderer(SDL_CreateRenderer(window.get(), nullptr)) {
+            if (!SDL_AddEventWatch(watchActivity, this))
+                throw Err { SDL_GetError() };
             int count = 0;
             const std::unique_ptr<SDL_JoystickID, decltype(&SDL_free)> gamepads {
                 SDL_GetGamepads(&count), SDL_free
@@ -235,10 +241,37 @@ namespace kit2d::platform {
         }
 
         SdlDisplay::~SdlDisplay() {
+            SDL_RemoveEventWatch(watchActivity, this);
             for (auto* controller : controllers) {
                 if (controller)
                     SDL_CloseGamepad(controller);
             }
+        }
+
+        bool SDLCALL SdlDisplay::watchActivity(void* userdata, SDL_Event* event) {
+            // Mobile lifecycle events can arrive while the game loop is suspended.
+            auto& activity = static_cast<SdlDisplay*>(userdata)->appActivity;
+            switch (event->type) {
+            case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            case SDL_EVENT_DID_ENTER_BACKGROUND:
+                activity.store(DisplayActivity::Suspended);
+                break;
+            case SDL_EVENT_DID_ENTER_FOREGROUND:
+                activity.store(DisplayActivity::Resumed);
+                break;
+            default:
+                break;
+            }
+            return true;
+        }
+
+        DisplayActivity SdlDisplay::takeActivity() {
+            if (SDL_GetWindowFlags(window.get()) & SDL_WINDOW_MINIMIZED)
+                return DisplayActivity::Suspended;
+            auto expected = DisplayActivity::Resumed;
+            if (appActivity.compare_exchange_strong(expected, DisplayActivity::Active))
+                return DisplayActivity::Resumed;
+            return expected;
         }
 
         Rect SdlDisplay::getBounds() const {

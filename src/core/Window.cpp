@@ -2,6 +2,8 @@
 #include "kit2d/platform/Backend.hpp"
 #include "Context.hpp"
 
+#include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace kit2d {
@@ -44,6 +46,12 @@ namespace kit2d {
         return display->getBounds();
     }
 
+    void Window::setFrameRateLimit(int framesPerSecond) {
+        if (framesPerSecond < 0)
+            throw std::invalid_argument { "Frame rate limit must be non-negative" };
+        frameRateLimit = framesPerSecond;
+    }
+
     void Window::close() {
         running = false;
     }
@@ -55,15 +63,38 @@ namespace kit2d {
         running = true;
         auto lastTime = platform::timeSeconds();
 
+        double deadline = lastTime;
+        bool suspended = false;
         while (running) {
             input.beginFrame();
             running = display->pollInput(writer);
             const auto currentTime = platform::timeSeconds();
+            const auto activity = display->takeActivity();
+            if (activity == platform::DisplayActivity::Suspended) {
+                suspended = true;
+                if (running)
+                    platform::delay(50);
+                continue;
+            }
+            if (suspended || activity == platform::DisplayActivity::Resumed) {
+                lastTime = deadline = currentTime;
+                suspended = false;
+            }
             if (onUpdateCallback)
                 onUpdateCallback(static_cast<float>(currentTime - lastTime));
             lastTime = currentTime;
             if (running && onRenderCallback)
                 onRenderCallback(graphics);
+            if (running && frameRateLimit > 0) {
+                deadline += 1.0 / frameRateLimit;
+                const double now = platform::timeSeconds();
+                if (deadline > now)
+                    platform::delay(static_cast<int>(std::ceil((deadline - now) * 1000.0)));
+                else
+                    deadline = now;
+            } else {
+                deadline = currentTime;
+            }
         }
     }
 

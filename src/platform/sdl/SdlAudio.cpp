@@ -2,10 +2,14 @@
 #include "SdlAudioFormat.hpp"
 
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_mutex.h>
+#include <SDL3/SDL_thread.h>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <list>
 #include <stdexcept>
 #include <vector>
 
@@ -47,7 +51,38 @@ namespace kit2d {
         SDL_AudioStream* stream { nullptr };
         Playback nextId { 1 };
         float volume { 1.0f };
-        std::vector<Voice> voices;
+        std::list<Voice> voices;
+        std::list<Voice> finished;
+        SDL_Semaphore* finishedSignal { nullptr };
+        SDL_Thread* cleanupThread { nullptr };
+        std::atomic<bool> closing { false };
+
+        ~Impl() {
+            if (cleanupThread) {
+                closing.store(true);
+                SDL_SignalSemaphore(finishedSignal);
+                SDL_WaitThread(cleanupThread, nullptr);
+            }
+            if (stream)
+                SDL_DestroyAudioStream(stream);
+            if (finishedSignal)
+                SDL_DestroySemaphore(finishedSignal);
+        }
+
+        static int SDLCALL releaseFinished(void* userdata) {
+            auto& self = *static_cast<Impl*>(userdata);
+            for (;;) {
+                SDL_WaitSemaphore(self.finishedSignal);
+                if (self.closing.load())
+                    return 0;
+                // Take ownership under the stream lock and free PCM after unlocking.
+                std::list<Voice> released;
+                if (!SDL_LockAudioStream(self.stream))
+                    return 1;
+                released.splice(released.end(), self.finished);
+                SDL_UnlockAudioStream(self.stream);
+            }
+        }
 
         static void SDLCALL feed(void* userdata, SDL_AudioStream* stream, int additionalBytes, int) {
             if (additionalBytes <= 0)
@@ -72,7 +107,12 @@ namespace kit2d {
 
         void mix(float* output, std::size_t count) {
             std::fill_n(output, count, 0.0f);
-            for (auto& voice : voices) {
+            if (voices.empty())
+                return;
+            const bool hadFinished = !finished.empty();
+            for (auto next = voices.begin(); next != voices.end();) {
+                const auto current = next++;
+                auto& voice = *current;
                 if (voice.paused)
                     continue;
                 const float gain = voice.volume * volume;
@@ -84,15 +124,13 @@ namespace kit2d {
                     }
                     output[i] += (*voice.samples)[voice.offset++] * gain;
                 }
+                if (!voice.loop && voice.offset == voice.samples->size())
+                    finished.splice(finished.end(), voices, current);
             }
+            if (!hadFinished && !finished.empty())
+                SDL_SignalSemaphore(finishedSignal);
             for (std::size_t i = 0; i < count; ++i)
                 output[i] = std::clamp(output[i], -1.0f, 1.0f);
-        }
-
-        void prune() {
-            voices.erase(std::remove_if(voices.begin(), voices.end(), [](const Voice& voice) {
-                return !voice.loop && voice.offset == voice.samples->size();
-            }), voices.end());
         }
     };
 
@@ -102,17 +140,20 @@ namespace kit2d {
         impl->stream = SDL_OpenAudioDeviceStream(
             SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &platform::audioFormat, Impl::feed, impl.get()
         );
-        if (!impl->stream || !SDL_ResumeAudioStreamDevice(impl->stream)) {
+        if (impl->stream)
+            impl->finishedSignal = SDL_CreateSemaphore(0);
+        if (impl->finishedSignal)
+            impl->cleanupThread = SDL_CreateThread(Impl::releaseFinished, "Kit2D audio cleanup", impl.get());
+        if (!impl->cleanupThread || !SDL_ResumeAudioStreamDevice(impl->stream)) {
             const std::runtime_error error { SDL_GetError() };
-            if (impl->stream)
-                SDL_DestroyAudioStream(impl->stream);
+            impl.reset();
             SDL_QuitSubSystem(SDL_INIT_AUDIO);
             throw error;
         }
     }
 
     Audio::~Audio() {
-        SDL_DestroyAudioStream(impl->stream);
+        impl.reset();
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 
@@ -125,7 +166,6 @@ namespace kit2d {
         if (!sound.samples)
             throw std::logic_error { "Load a sound before playing it" };
         const StreamLock lock { impl->stream };
-        impl->prune();
         const Playback id = impl->nextId++;
         impl->voices.push_back({ id, sound.samples, 0, volume, loop, false });
         return id;
@@ -149,9 +189,7 @@ namespace kit2d {
 
     void Audio::stop(Playback playback) {
         const StreamLock lock { impl->stream };
-        impl->voices.erase(std::remove_if(impl->voices.begin(), impl->voices.end(),
-            [playback](const Impl::Voice& voice) { return voice.id == playback; }),
-            impl->voices.end());
+        impl->voices.remove_if([playback](const Impl::Voice& voice) { return voice.id == playback; });
     }
 
     bool Audio::isPlaying(Playback playback) const {

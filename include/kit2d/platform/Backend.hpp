@@ -138,6 +138,8 @@ namespace kit2d::platform {
         virtual void present() = 0;
     };
 
+    enum class DisplayActivity { Active, Suspended, Resumed };
+
     class Display {
     public:
         virtual ~Display() = default;
@@ -146,6 +148,8 @@ namespace kit2d::platform {
         virtual RenderDevice& getRenderer() = 0;
         // Return false when the platform requests that the game exit.
         virtual bool pollInput(InputWriter& input) = 0;
+        // Report Resumed once if a suspension ended between two polls.
+        virtual DisplayActivity takeActivity() { return DisplayActivity::Active; }
     };
 
     // One implementation of these functions is linked into a game.

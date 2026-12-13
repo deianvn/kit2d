@@ -26,6 +26,8 @@ namespace kit2d {
         );
 
         ~Window();
+        // Zero disables foreground frame pacing.
+        void setFrameRateLimit(int framesPerSecond);
         void loop();
         void close();
         void onRender(OnRenderCallback onRenderCallback);
@@ -39,6 +41,7 @@ namespace kit2d {
         std::unique_ptr<platform::Display> display;
         OnRenderCallback onRenderCallback;
         OnUpdateCallback onUpdateCallback;
+        int frameRateLimit { 60 };
         bool running { false };
     };
 
