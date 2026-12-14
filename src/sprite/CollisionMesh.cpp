@@ -25,9 +25,11 @@ namespace kit2d::detail {
                 return;
             if (edges.size() == maxEdges)
                 throw std::invalid_argument { "Vector outline exceeds the tessellation edge limit" };
-            if (a.y > b.y)
-                std::swap(a, b);
-            edges.push_back({ a, b });
+            // MSVC 19.52 with /O2 can duplicate an endpoint when swapping these points.
+            if (a.y < b.y)
+                edges.push_back({ a, b });
+            else
+                edges.push_back({ b, a });
         }
 
         double distanceToSegment(CollisionPoint p, CollisionPoint a, CollisionPoint b) {

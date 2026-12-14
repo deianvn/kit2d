@@ -117,7 +117,7 @@ namespace {
             "compound":{"shapes":[{"type":"polygon","points":[[0,0],[1,0],[0,1]]}]}}}}})", limits); },
             "geometry work budget");
         const auto unicode = CollisionMasks::fromJson(R"({"version":1,"sprites":{"\u96ea":{}}})");
-        check(unicode.getProfile(u8"雪")->getName() == u8"雪", "JSON names must decode as UTF-8");
+        check(unicode.getProfile(u8"\u96ea")->getName() == u8"\u96ea", "JSON names must decode as UTF-8");
     }
 
 }
