@@ -100,6 +100,16 @@ namespace kit2d::platform {
         return std::make_unique<SdlTexture>(size, std::move(texture), renderer);
     }
 
+    std::unique_ptr<TextureResource> SdlRenderDevice::createRgbaTexture(Point size, const std::uint8_t* pixels, std::size_t pitch) {
+        NativeTexture texture { SDL_CreateTexture(renderer.get(), SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_STATIC, size.x, size.y), SDL_DestroyTexture };
+        if (!texture) throw Err { SDL_GetError() };
+        checkSdl(SDL_UpdateTexture(texture.get(), nullptr, pixels, static_cast<int>(pitch)));
+        checkSdl(SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_LINEAR));
+        checkSdl(SDL_SetTextureBlendMode(texture.get(), SDL_BLENDMODE_BLEND));
+        return std::make_unique<SdlTexture>(size, std::move(texture), renderer);
+    }
+
     void SdlRenderDevice::setTarget(const TextureResource* texture) {
         checkSdl(SDL_SetRenderTarget(renderer.get(), texture ? nativeTexture(*texture) : nullptr));
     }

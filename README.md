@@ -28,6 +28,17 @@ kit2d_add_game(my-game ASSETS assets SOURCES main.cpp)
 
 Implement `int kit2d::gameMain(int, char**)` in `main.cpp`. If you provide your own entry point, link the narrowest target you need with `target_link_libraries(my-game PRIVATE Kit2D::scene)`. The SDK exposes `Kit2D::core`, `Kit2D::sprite`, and `Kit2D::scene`. SDL builds also include `Kit2D::game-runtime`, which supplies the native entry point. The external backend requires a platform implementation from the application. A complete consumer, including its assets, is in [tests/consumer](tests/consumer).
 
+### Optional TrueType text
+
+Enable `KIT2D_BUILD_TEXT=ON` and provide SDL3_ttf 3.2 or newer to build `Kit2D::text`.
+It also works with the external backend. Include `kit2d/text/Font.hpp`, create a
+`kit2d::Font(path, pixelSize)`, and call `renderUtf8()` for an anti-aliased,
+word-wrapped RGBA bitmap. `TextAlignment` controls multi-line alignment and
+`addFallback()` adds fonts for additional scripts. Create, use and destroy each
+font on the same thread. Font objects retain their SDL_ttf initialization and
+glyph caches; no SDL window is needed. Render at the display's pixel scale and
+draw the result at its logical size for sharp text on high-density screens.
+
 ### Upgrading from 0.6
 
 Kit2D is pre-1.0. CMake package versions match within the same minor version. Rebuild the game and its backend against matching headers and libraries when upgrading. Public layouts changed in 0.7, including `AssetManager`, `TextureView`, and touch input.

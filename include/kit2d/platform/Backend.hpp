@@ -110,6 +110,8 @@ namespace kit2d::platform {
 
         virtual std::unique_ptr<TextureResource> loadTexture(const char* path) = 0;
         virtual std::unique_ptr<TextureResource> createSolidTexture(Point size, Color color) = 0;
+        // Optional upload for font rasterizers and other generated RGBA images.
+        virtual std::unique_ptr<TextureResource> createRgbaTexture(Point, const std::uint8_t*, std::size_t) { return {}; }
         // A null texture selects the default framebuffer.
         virtual void setTarget(const TextureResource* texture) = 0;
         virtual void setClipRect(const Rect* rect) = 0;

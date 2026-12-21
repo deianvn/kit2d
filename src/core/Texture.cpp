@@ -47,4 +47,13 @@ namespace kit2d {
         return texture;
     }
 
+    Texture Texture::fromRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch) {
+        if (width <= 0 || height <= 0 || !pixels || pitch < static_cast<std::size_t>(width) * 4)
+            throw std::invalid_argument("Invalid RGBA texture");
+        Texture texture;
+        texture.resource = Context::renderer().createRgbaTexture({width, height}, pixels, pitch);
+        if (!texture.resource) throw std::runtime_error("Backend does not support RGBA image uploads");
+        return texture;
+    }
+
 }

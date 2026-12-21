@@ -2,6 +2,7 @@
 #define KIT2D_CORE_TEXTURE_HPP
 
 #include <cstdint>
+#include <cstddef>
 #include <memory>
 
 #include "Point.hpp"
@@ -34,6 +35,7 @@ namespace kit2d {
         );
 
         const platform::TextureResource* getResource() const;
+        static Texture fromRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch);
 
     private:
         friend class TextureView;
