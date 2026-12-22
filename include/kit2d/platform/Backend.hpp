@@ -3,9 +3,10 @@
 
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
-#include "../core/Input.hpp"
+#include "../core/Events.hpp"
 #include "../core/Rect.hpp"
 #include "../core/RenderTypes.hpp"
 
@@ -14,8 +15,12 @@ namespace kit2d::platform {
     // Backends update the same input snapshot used by portable game code.
     class InputWriter {
     public:
-        explicit InputWriter(Input& input) : input(input) {
+        explicit InputWriter(Input& input, EventFrame* frame = nullptr, MouseMode mouse = MouseMode::Pointer)
+            : input(input), eventFrame(frame), mode(mouse) {
         }
+
+        EventFrame* events() const noexcept { return eventFrame; }
+        MouseMode mouseMode() const noexcept { return mode; }
 
         void reset() {
             input.reset();
@@ -92,6 +97,8 @@ namespace kit2d::platform {
 
     private:
         Input& input;
+        EventFrame* eventFrame;
+        MouseMode mode;
     };
 
     class TextureResource {
@@ -112,6 +119,20 @@ namespace kit2d::platform {
         virtual std::unique_ptr<TextureResource> createSolidTexture(Point size, Color color) = 0;
         // Optional upload for font rasterizers and other generated RGBA images.
         virtual std::unique_ptr<TextureResource> createRgbaTexture(Point, const std::uint8_t*, std::size_t) { return {}; }
+        virtual std::unique_ptr<TextureResource> createStreamingTexture(Point, TextureFilter, BlendMode) {
+            throw std::logic_error("Backend does not support streaming textures");
+        }
+        virtual void updateRgba(const TextureResource&, const std::uint8_t*, std::size_t) {
+            throw std::logic_error("Backend does not support texture updates");
+        }
+        virtual void setTextureFilter(const TextureResource&, TextureFilter) {
+            throw std::logic_error("Backend does not support texture filtering");
+        }
+        virtual void setLogicalSize(Point) {
+            throw std::logic_error("Backend does not support logical presentation");
+        }
+        virtual Point getPhysicalOutputSize() const { return getOutputSize(); }
+        virtual Point getLogicalSize() const { return getOutputSize(); }
         // A null texture selects the default framebuffer.
         virtual void setTarget(const TextureResource* texture) = 0;
         virtual void setClipRect(const Rect* rect) = 0;
@@ -154,6 +175,8 @@ namespace kit2d::platform {
         virtual RenderDevice& getRenderer() = 0;
         // Return false when the platform requests that the game exit.
         virtual bool pollInput(InputWriter& input) = 0;
+        virtual std::vector<ControllerInfo> controllers() const { return {}; }
+        virtual void setFullscreen(bool) { throw std::logic_error("Backend does not support fullscreen"); }
         // Report Resumed once if a suspension ended between two polls.
         virtual DisplayActivity takeActivity() { return DisplayActivity::Active; }
     };

@@ -1,7 +1,9 @@
 #include "SdlRenderDevice.hpp"
 #include "kit2d/core/Err.hpp"
 
+#if KIT2D_USE_SDL_IMAGE
 #include <SDL3_image/SDL_image.h>
+#endif
 
 #include <string>
 #include <utility>
@@ -61,7 +63,13 @@ namespace kit2d::platform {
     }
 
     std::unique_ptr<TextureResource> SdlRenderDevice::loadTexture(const char* path) {
+#if KIT2D_USE_SDL_IMAGE
         NativeTexture texture { IMG_LoadTexture(renderer.get(), path), SDL_DestroyTexture };
+#else
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(SDL_LoadBMP(path), SDL_DestroySurface);
+        if (!surface) throw Err { SDL_GetError() };
+        NativeTexture texture { SDL_CreateTextureFromSurface(renderer.get(), surface.get()), SDL_DestroyTexture };
+#endif
         if (!texture)
             throw Err { SDL_GetError() };
         checkSdl(SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_NEAREST));
@@ -108,6 +116,44 @@ namespace kit2d::platform {
         checkSdl(SDL_SetTextureScaleMode(texture.get(), SDL_SCALEMODE_LINEAR));
         checkSdl(SDL_SetTextureBlendMode(texture.get(), SDL_BLENDMODE_BLEND));
         return std::make_unique<SdlTexture>(size, std::move(texture), renderer);
+    }
+
+    std::unique_ptr<TextureResource> SdlRenderDevice::createStreamingTexture(
+        Point size, TextureFilter filter, BlendMode blend
+    ) {
+        NativeTexture texture { SDL_CreateTexture(renderer.get(), SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_STREAMING, size.x, size.y), SDL_DestroyTexture };
+        if (!texture) throw Err { SDL_GetError() };
+        checkSdl(SDL_SetTextureBlendMode(texture.get(), blend == BlendMode::Alpha ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE));
+        auto resource = std::make_unique<SdlTexture>(size, std::move(texture), renderer);
+        setTextureFilter(*resource, filter);
+        return resource;
+    }
+
+    void SdlRenderDevice::updateRgba(const TextureResource& texture, const std::uint8_t* pixels, std::size_t pitch) {
+        checkSdl(SDL_UpdateTexture(nativeTexture(texture), nullptr, pixels, static_cast<int>(pitch)));
+    }
+
+    void SdlRenderDevice::setTextureFilter(const TextureResource& texture, TextureFilter filter) {
+        checkSdl(SDL_SetTextureScaleMode(nativeTexture(texture),
+            filter == TextureFilter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST));
+    }
+
+    void SdlRenderDevice::setLogicalSize(Point size) {
+        checkSdl(SDL_SetRenderLogicalPresentation(renderer.get(), size.x, size.y, SDL_LOGICAL_PRESENTATION_LETTERBOX));
+    }
+
+    Point SdlRenderDevice::getPhysicalOutputSize() const {
+        Point size;
+        checkSdl(SDL_GetRenderOutputSize(renderer.get(), &size.x, &size.y));
+        return size;
+    }
+
+    Point SdlRenderDevice::getLogicalSize() const {
+        Point size;
+        SDL_RendererLogicalPresentation mode;
+        checkSdl(SDL_GetRenderLogicalPresentation(renderer.get(), &size.x, &size.y, &mode));
+        return mode == SDL_LOGICAL_PRESENTATION_DISABLED ? getOutputSize() : size;
     }
 
     void SdlRenderDevice::setTarget(const TextureResource* texture) {

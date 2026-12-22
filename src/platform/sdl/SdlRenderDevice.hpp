@@ -15,6 +15,12 @@ namespace kit2d::platform {
         std::unique_ptr<TextureResource> loadTexture(const char* path) override;
         std::unique_ptr<TextureResource> createSolidTexture(Point size, Color color) override;
         std::unique_ptr<TextureResource> createRgbaTexture(Point size, const std::uint8_t* pixels, std::size_t pitch) override;
+        std::unique_ptr<TextureResource> createStreamingTexture(Point size, TextureFilter filter, BlendMode blend) override;
+        void updateRgba(const TextureResource& texture, const std::uint8_t* pixels, std::size_t pitch) override;
+        void setTextureFilter(const TextureResource& texture, TextureFilter filter) override;
+        void setLogicalSize(Point size) override;
+        Point getPhysicalOutputSize() const override;
+        Point getLogicalSize() const override;
         void setTarget(const TextureResource* texture) override;
         void setClipRect(const Rect* rect) override;
         void setColor(Color color) override;

@@ -136,6 +136,40 @@ namespace {
         test::check(frame == 6, "All pointer gesture frames should have run");
     }
 
+    void testApplicationLoop() {
+        using namespace kit2d;
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+        Kit kit { Flags::INIT_VIDEO };
+        Window window { WindowConfig {"App input", 800, 600, false, true} };
+        Graphics graphics;
+        graphics.setLogicalSize(400, 200);
+        window.pollEvents();
+        pushPrimary(SDL_EVENT_MOUSE_BUTTON_DOWN, 60);
+        pushPrimary(SDL_EVENT_MOUSE_BUTTON_UP, 60);
+        SDL_Event key {};
+        key.type = SDL_EVENT_KEY_DOWN;
+        key.key.scancode = SDL_SCANCODE_1;
+        key.key.key = SDLK_1;
+        key.key.mod = SDL_KMOD_SHIFT;
+        push(key);
+        auto frame = window.pollEvents(MouseMode::EmulateTouch);
+        test::check(frame.pointerEvents.size() == 2, "Expected both edges of a click");
+        const auto& down = std::get<TouchEvent>(frame.pointerEvents.front());
+        test::check(down.fromMouse && down.phase == TouchPhase::Down && down.x == 30 && down.y == -42,
+                    "Mouse gestures must use letterboxed logical coordinates");
+        test::check(std::get<TouchEvent>(frame.pointerEvents.back()).phase == TouchPhase::Up,
+                    "Click release was lost");
+        test::check(std::get<KeyEvent>(frame.controls.at(0)).text == '!', "Expected shifted text");
+        test::check(window.getInput().keys.isPressed(Key::Num1), "Polling must update the snapshot too");
+        auto texture = Texture::streaming(1, 1, TextureFilter::Nearest);
+        const std::uint8_t pixel[] { 10, 100, 200, 255 };
+        texture.updateRgba(pixel, sizeof(pixel));
+        texture.setFilter(TextureFilter::Linear);
+        graphics.draw(texture, {10, 10, 100, 100});
+        graphics.present();
+    }
+
     void testEdgesAndCancellation() {
         using namespace kit2d;
         Input input;
@@ -176,6 +210,7 @@ int main() {
         testEdgesAndCancellation();
         testWindowInput();
         testPointerGestures();
+        testApplicationLoop();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

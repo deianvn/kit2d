@@ -12,6 +12,7 @@ namespace kit2d {
     const uint32_t Flags::INIT_GAMECONTROLLER = 1u << 5;
     const uint32_t Flags::INIT_EVENTS = 1u << 6;
     const uint32_t Flags::INIT_NOPARACHUTE = 1u << 7;
+    const uint32_t Flags::INIT_BACKGROUND_GAMEPADS = 1u << 8;
     const uint32_t Flags::INIT_EVERYTHING = INIT_TIMER | INIT_AUDIO | INIT_VIDEO | INIT_JOYSTICK |
         INIT_HAPTIC | INIT_GAMECONTROLLER | INIT_EVENTS;
 
@@ -35,6 +36,7 @@ namespace kit2d {
     const uint32_t Flags::WINDOW_UTILITY = 1u << 17;
     const uint32_t Flags::WINDOW_TOOLTIP = 1u << 18;
     const uint32_t Flags::WINDOW_POPUP_MENU = 1u << 19;
+    const uint32_t Flags::WINDOW_UI = 1u << 20;
 
     const int Flags::WINDOWPOS_CENTERED = std::numeric_limits<int>::min();
     const int Flags::WINDOWPOS_UNDEFINED = std::numeric_limits<int>::min() + 1;

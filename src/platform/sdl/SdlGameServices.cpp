@@ -4,14 +4,50 @@
 #include "kit2d/core/Flags.hpp"
 #include "kit2d/core/Image.hpp"
 #include "kit2d/core/Log.hpp"
+#include "kit2d/core/System.hpp"
 
 #include <SDL3/SDL.h>
+#if KIT2D_USE_SDL_IMAGE
 #include <SDL3_image/SDL_image.h>
+#endif
 
 #include <cstring>
 #include <memory>
 
 namespace kit2d {
+
+    DeviceFormFactor deviceFormFactor() noexcept {
+#if defined(SDL_PLATFORM_TVOS)
+        return DeviceFormFactor::Tv;
+#elif defined(SDL_PLATFORM_IOS)
+        return DeviceFormFactor::Phone;
+#elif defined(SDL_PLATFORM_ANDROID)
+        return SDL_IsTV() ? DeviceFormFactor::Tv : DeviceFormFactor::Phone;
+#else
+        return DeviceFormFactor::Desktop;
+#endif
+    }
+
+#ifndef SDL_PLATFORM_ANDROID
+    bool hasKeyboard() noexcept { return SDL_HasKeyboard(); }
+#endif
+    std::uint64_t ticks() noexcept { return SDL_GetTicks(); }
+    int systemMemoryMB() noexcept { return SDL_GetSystemRAM(); }
+    int logicalCpuCount() noexcept { return SDL_GetNumLogicalCPUCores(); }
+
+    bool setClipboardText(const std::string& text) {
+        return SDL_SetClipboardText(text.c_str());
+    }
+
+    bool openUrl(const std::string& url) {
+        return SDL_OpenURL(url.c_str());
+    }
+
+    std::string basePath() {
+        const auto* base = SDL_GetBasePath();
+        if (!base) throw Err { SDL_GetError() };
+        return base;
+    }
 
     std::string assetPath(std::string_view filename) {
 #ifdef SDL_PLATFORM_ANDROID
@@ -51,6 +87,10 @@ namespace kit2d {
             throw Err { SDL_GetError() };
     }
 
+    void logInfo(const char* message) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "%s", message);
+    }
+
     void logWarning(const char* message) {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", message);
     }
@@ -61,7 +101,11 @@ namespace kit2d {
 
     Image Image::load(const char* path) {
         using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+#if KIT2D_USE_SDL_IMAGE
         const Surface source { IMG_Load(path), SDL_DestroySurface };
+#else
+        const Surface source { SDL_LoadBMP(path), SDL_DestroySurface };
+#endif
         if (!source)
             throw Err { "Could not load image " + std::string { path } + ": " + SDL_GetError() };
         const Surface rgba { SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface };

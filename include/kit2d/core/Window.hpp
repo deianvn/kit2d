@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "types.hpp"
-#include "Input.hpp"
+#include "Events.hpp"
 #include "Rect.hpp"
 
 namespace kit2d {
@@ -16,8 +16,18 @@ namespace kit2d {
 
     class Application;
 
+    struct WindowConfig {
+        std::string windowTitle;
+        int width { 1280 };
+        int height { 720 };
+        bool fullscreen {};
+        bool hidden {};
+    };
+
     class Window {
     public:
+        // Resizable HiDPI application window with alpha blending and preferred VSync.
+        explicit Window(const WindowConfig& config);
         Window(
             const char* title,
             int x,
@@ -37,6 +47,9 @@ namespace kit2d {
         Input& getInput();
         const Input& getInput() const;
         Rect getBounds() const;
+        void setFullscreen(bool enabled);
+        std::vector<ControllerInfo> controllers() const;
+        EventFrame pollEvents(MouseMode mouse = MouseMode::Pointer);
 
     private:
         friend class Application;

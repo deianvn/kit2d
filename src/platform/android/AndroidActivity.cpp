@@ -1,5 +1,8 @@
 #include "kit2d/core/GameEvents.hpp"
 #include "kit2d/core/Haptics.hpp"
+#include "kit2d/core/System.hpp"
+#include "kit2d/core/Err.hpp"
+#include "kit2d/platform/android/Activity.hpp"
 
 #include <SDL3/SDL_system.h>
 #include <jni.h>
@@ -7,6 +10,13 @@
 #include <limits>
 
 namespace kit2d {
+    namespace android {
+        JNIEnv* environment() noexcept { return static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv()); }
+        jobject activity() noexcept { return static_cast<jobject>(SDL_GetAndroidActivity()); }
+        const char* internalStoragePath() noexcept { return SDL_GetAndroidInternalStoragePath(); }
+        const char* externalStoragePath() noexcept { return SDL_GetAndroidExternalStoragePath(); }
+    }
+
     namespace {
 
         bool setPayloadString(JNIEnv& env, jobjectArray payload, jsize index, std::string_view text) {
@@ -69,6 +79,25 @@ namespace kit2d {
             return env.CallBooleanMethod(activity, dispatch, payload) == JNI_TRUE;
         }
 
+    }
+
+    bool hasKeyboard() noexcept {
+        return dispatchToActivity([](JNIEnv& env, jobject activity, jclass type) {
+            const auto method = env.GetMethodID(type, "hasPhysicalKeyboard", "()Z");
+            return method && env.CallBooleanMethod(activity, method) == JNI_TRUE;
+        });
+    }
+
+    std::uint32_t android::consumeRemoteDirections() {
+        std::uint32_t result = 0;
+        const bool ok = dispatchToActivity([&](JNIEnv& env, jobject activity, jclass type) {
+            const auto method = env.GetMethodID(type, "consumeRemoteDirections", "()J");
+            if (!method) return false;
+            result = static_cast<std::uint32_t>(env.CallLongMethod(activity, method));
+            return true;
+        });
+        if (!ok) throw Err("Cannot read the Android remote direction state");
+        return result;
     }
 
     bool sendGameEvent(std::string_view name, const GameEventParams& params) {

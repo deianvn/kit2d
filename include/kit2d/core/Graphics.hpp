@@ -21,6 +21,9 @@ namespace kit2d {
             uint8_t a
         );
         Point getOutputSize() const;
+        Point getPhysicalOutputSize() const;
+        Point getLogicalSize() const;
+        void setLogicalSize(int width, int height);
         void clear();
         void draw(
             Texture& texture,
@@ -32,6 +35,7 @@ namespace kit2d {
             int x,
             int y
         );
+        void draw(const TextureView& texture, const Rect& destination);
         void drawGeometry(
             const TextureView& texture,
             const Vertex* vertices,

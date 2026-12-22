@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "Point.hpp"
+#include "RenderTypes.hpp"
 
 namespace kit2d {
 
@@ -35,7 +36,12 @@ namespace kit2d {
         );
 
         const platform::TextureResource* getResource() const;
+        explicit operator bool() const noexcept { return static_cast<bool>(resource); }
         static Texture fromRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch);
+        static Texture streaming(int width, int height, TextureFilter filter = TextureFilter::Linear,
+                                 BlendMode blend = BlendMode::Opaque);
+        void updateRgba(const std::uint8_t* pixels, std::size_t pitch);
+        void setFilter(TextureFilter filter);
 
     private:
         friend class TextureView;

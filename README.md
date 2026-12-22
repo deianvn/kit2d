@@ -28,6 +28,66 @@ kit2d_add_game(my-game ASSETS assets SOURCES main.cpp)
 
 Implement `int kit2d::gameMain(int, char**)` in `main.cpp`. If you provide your own entry point, link the narrowest target you need with `target_link_libraries(my-game PRIVATE Kit2D::scene)`. The SDK exposes `Kit2D::core`, `Kit2D::sprite`, and `Kit2D::scene`. SDL builds also include `Kit2D::game-runtime`, which supplies the native entry point. The external backend requires a platform implementation from the application. A complete consumer, including its assets, is in [tests/consumer](tests/consumer).
 
+### Application-owned loops
+
+The host-loop API and shared bitmap font require 0.7.1. Rebuild applications
+and external backends against the matching headers, as the input and graphics
+interfaces have changed.
+
+Use `Window::pollEvents()` once per frame **instead of** `Window::loop()` if the
+application controls timing. It also updates `getInput()`. The returned
+`EventFrame` keeps press/release edges in `controls` and mouse/finger order in
+`pointerEvents`. Poll with `MouseMode::EmulateTouch` for left-button gestures.
+Real finger events and emulated gestures remain distinguishable. Positions
+already account for the display scale and `Graphics::setLogicalSize()`.
+
+```cpp
+kit2d::Kit kit(kit2d::Flags::INIT_VIDEO | kit2d::Flags::INIT_GAMECONTROLLER);
+kit2d::Window window(kit2d::WindowConfig{"Browser"});
+kit2d::Graphics graphics;
+graphics.setLogicalSize(1280, 720);
+for (;;) {
+    auto frame = window.pollEvents();
+    if (frame.quitRequested) break;
+    // Route frame.controls and frame.pointerEvents, then draw.
+    graphics.clear();
+    graphics.present();
+}
+```
+
+Use `window.controllers()` for initial devices, then handle `ControllerInfo`
+and `DeviceRemoved` for hotplug. Use `Texture::streaming()` and `updateRgba()`
+for changing video frames and `PcmStream` for signed stereo samples.
+
+### Offscreen GPU producers (0.7.2)
+
+[`OffscreenGlContext`](include/kit2d/core/OffscreenGlContext.hpp) provides an
+independent OpenGL Core context on macOS, or OpenGL ES 3 through EGL on
+Android/Linux and EAGL on iOS/tvOS. Linux needs EGL development files; builds
+without a provider report an explicit runtime error and define
+`KIT2D_HAS_OFFSCREEN_GL=0`. Native APIs stay inside Kit2D.
+
+Create a context with `GlContextConfig`, then hold a scoped
+`OffscreenGlContext::Binding` whenever using it. While bound, allocate its target
+with `setFramebufferSize(width, height)`, use `framebuffer()` / `getProcAddress()`
+with the GPU producer, and obtain tightly packed pixels with
+`readRgba(width, height, bottomLeftOrigin)`. Upload those with the ordinary Kit2D
+texture API. Readback is synchronous, not zero-copy.
+
+Bindings restore the previous native context and readback preserves pixel-pack
+state. Serialize access: a context can move to another thread only after the
+previous binding ends. Destroy all bindings and GPU producers before the context,
+and destroy contexts before application graphics shutdown. Invalid sizes,
+missing functions, failed allocations and graphics errors are reported as
+exceptions. Apple OpenGL/OpenGL ES APIs are deprecated, not Metal replacements.
+`KIT2D_EXTENDED_IMAGES=OFF` builds the native backend with only BMP file decoding;
+RGBA uploads, text and render targets still work. The default supports all
+formats provided by SDL3_image.
+
+On Apple platforms `Kit2D::system-text` provides `renderSystemCaption()` from
+`<kit2d/text/SystemCaption.hpp>` for system-font captions without a separate
+font file. Use `Kit2D::text` for a bundled font.
+
 ### Optional TrueType text
 
 Enable `KIT2D_BUILD_TEXT=ON` and provide SDL3_ttf 3.2 or newer to build `Kit2D::text`.
@@ -749,3 +809,9 @@ Android uses the standard `Kit2DActivity` launcher. Re-run
 `PrepareAndroid.cmake` when upgrading so the staged Java launcher and
 `kit2d-events.pro` can handle the request. Android view feedback follows
 the system touch-feedback setting and requires no vibration permission.
+
+## License
+
+Kit2D's original code is dual-licensed under **MIT OR Apache-2.0**, at your
+option. See [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), and
+[LICENSE-APACHE](LICENSE-APACHE). Third-party files retain their own licenses.

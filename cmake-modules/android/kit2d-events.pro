@@ -2,4 +2,6 @@
 -keepclassmembers class org.kit2d.Kit2DActivity {
     boolean dispatchGameEvent(byte[][]);
     boolean dispatchHapticFeedback(int);
+    boolean hasPhysicalKeyboard();
+    long consumeRemoteDirections();
 }

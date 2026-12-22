@@ -30,6 +30,20 @@ namespace kit2d {
         return Context::renderer().getOutputSize();
     }
 
+    Point Graphics::getPhysicalOutputSize() const {
+        return Context::renderer().getPhysicalOutputSize();
+    }
+
+    Point Graphics::getLogicalSize() const {
+        return Context::renderer().getLogicalSize();
+    }
+
+    void Graphics::setLogicalSize(int width, int height) {
+        if (width <= 0 || height <= 0)
+            throw std::invalid_argument("Logical presentation requires positive dimensions");
+        Context::renderer().setLogicalSize({width, height});
+    }
+
     void Graphics::clear() {
         Context::renderer().clear();
     }
@@ -47,12 +61,13 @@ namespace kit2d {
         int x,
         int y
     ) {
-        if (!textureView.resource)
-            return;
         const auto& rect = textureView.rect;
-        Context::renderer().drawTexture(
-            *textureView.resource, rect, { x, y, rect.width, rect.height }
-        );
+        draw(textureView, { x, y, rect.width, rect.height });
+    }
+
+    void Graphics::draw(const TextureView& texture, const Rect& destination) {
+        if (texture.resource)
+            Context::renderer().drawTexture(*texture.resource, texture.rect, destination);
     }
 
     void Graphics::drawGeometry(

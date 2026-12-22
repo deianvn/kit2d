@@ -3,6 +3,9 @@
 
 #include "core/Kit.hpp"
 #include "core/Audio.hpp"
+#include "core/PcmStream.hpp"
+#include "core/OffscreenGlContext.hpp"
+#include "core/System.hpp"
 #include "core/Sound.hpp"
 #include "core/Flags.hpp"
 #include "core/Err.hpp"
@@ -19,6 +22,7 @@
 #include "core/TextureView.hpp"
 #include "core/RenderTypes.hpp"
 #include "core/Graphics.hpp"
+#include "core/BitmapFont.hpp"
 #include "core/Atlas.hpp"
 #include "core/AssetManager.hpp"
 

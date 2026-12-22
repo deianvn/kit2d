@@ -1,4 +1,5 @@
 #include "../../include/kit2d/core/Input.hpp"
+#include "kit2d/core/Events.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -12,6 +13,27 @@ namespace {
 }
 
 namespace kit2d {
+
+    Key TextInput::commandKey(const KeyEvent& event, bool editing) {
+        if (!event.pressed) return Key::Unknown;
+        if (!editing) return event.repeat ? Key::Unknown : event.key;
+        if (event.key == Key::Backspace) {
+            backspacePressed = true;
+            return Key::Unknown;
+        }
+        if (event.text) {
+            typedChars.push_back(event.text);
+            return Key::Unknown;
+        }
+        if (event.repeat) return Key::Unknown;
+        switch (event.key) {
+        case Key::Tab: return Key::Down;
+        case Key::Enter: case Key::KeypadEnter: case Key::Select:
+        case Key::Escape: case Key::Back:
+        case Key::Up: case Key::Down: case Key::Left: case Key::Right: return event.key;
+        default: return Key::Unknown;
+        }
+    }
 
     bool Keyboard::isPressed(Key key) const {
         return key != Key::Unknown && index(key) < pressed.size() && pressed[index(key)];

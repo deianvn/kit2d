@@ -1,4 +1,5 @@
 #include "kit2d/core/Window.hpp"
+#include "kit2d/core/Flags.hpp"
 #include "kit2d/platform/Backend.hpp"
 #include "Context.hpp"
 
@@ -11,6 +12,12 @@ namespace kit2d {
     namespace {
         std::atomic<bool> windowOpen { false };
     }
+
+    Window::Window(const WindowConfig& config)
+        : Window(config.windowTitle.c_str(), Flags::WINDOWPOS_CENTERED, Flags::WINDOWPOS_CENTERED,
+                 config.width, config.height, Flags::WINDOW_UI | Flags::WINDOW_ALLOW_HIGHDPI |
+                 (config.hidden ? Flags::WINDOW_HIDDEN : config.fullscreen
+                    ? Flags::WINDOW_FULLSCREEN_DESKTOP : Flags::WINDOW_RESIZABLE)) {}
 
     Window::Window(
         const char* title,
@@ -74,6 +81,24 @@ namespace kit2d {
 
     Rect Window::getBounds() const {
         return display->getBounds();
+    }
+
+    void Window::setFullscreen(bool enabled) {
+        display->setFullscreen(enabled);
+    }
+
+    std::vector<ControllerInfo> Window::controllers() const {
+        return display->controllers();
+    }
+
+    EventFrame Window::pollEvents(MouseMode mouse) {
+        if (Context::handle != &display->getRenderer() || inLoop)
+            throw std::logic_error("Poll events outside Window::loop on the window thread");
+        input.beginFrame();
+        EventFrame frame;
+        platform::InputWriter writer(input, &frame, mouse);
+        frame.quitRequested = !display->pollInput(writer);
+        return frame;
     }
 
     void Window::setFrameRateLimit(int framesPerSecond) {

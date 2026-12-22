@@ -53,8 +53,10 @@ function(kit2d_prepare_sdl_sources root)
     file(LOCK "${root}/prepare.lock" GUARD FUNCTION TIMEOUT 120)
     kit2d_fetch_sdl_release(sdl "${root}" SDL 3.2.12 SDL3-3.2.12
         9734f308e130c64a2b4df6bca5884c5aca577ee6c7c77ab3379474ea85e51f96 "${KIT2D_SDL_SOURCE_DIR}")
-    kit2d_fetch_sdl_release(image "${root}" SDL_image 3.2.4 SDL3_image-3.2.4
-        a725bd6d04261fdda0dd8d950659e1dc15a8065d025275ef460d32ae7dcfc182 "${KIT2D_SDL_IMAGE_SOURCE_DIR}")
+    if(NOT DEFINED KIT2D_EXTENDED_IMAGES OR KIT2D_EXTENDED_IMAGES)
+        kit2d_fetch_sdl_release(image "${root}" SDL_image 3.2.4 SDL3_image-3.2.4
+            a725bd6d04261fdda0dd8d950659e1dc15a8065d025275ef460d32ae7dcfc182 "${KIT2D_SDL_IMAGE_SOURCE_DIR}")
+    endif()
     set(kit2d_sdl_source "${sdl}" PARENT_SCOPE)
     set(kit2d_sdl_image_source "${image}" PARENT_SCOPE)
 endfunction()
@@ -66,6 +68,8 @@ function(kit2d_stage_android_launcher root sdl_source)
         DESTINATION "${java_dir}")
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/Kit2DActivity.java"
         "${java_dir}/org/kit2d/Kit2DActivity.java" COPYONLY)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/RemoteDirectionInput.java"
+        "${java_dir}/org/kit2d/RemoteDirectionInput.java" COPYONLY)
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/kit2d-events.pro"
         "${root}/kit2d-android/kit2d-events.pro" COPYONLY)
 endfunction()

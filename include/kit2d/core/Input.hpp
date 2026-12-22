@@ -74,6 +74,13 @@ namespace kit2d {
         F10,
         F11,
         F12,
+        KeypadEnter,
+        Select,
+        Back,
+        Menu,
+        Equals,
+        Plus,
+        Minus,
         Count
     };
 
@@ -95,6 +102,8 @@ namespace kit2d {
         DPadDown,
         DPadLeft,
         DPadRight,
+        Misc1,
+        Touchpad,
         Count
     };
 

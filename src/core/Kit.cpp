@@ -1,4 +1,5 @@
 #include "../../include/kit2d/core/Kit.hpp"
+#include "kit2d/core/System.hpp"
 #include "kit2d/platform/Backend.hpp"
 
 #include <stdexcept>
@@ -37,6 +38,10 @@ namespace kit2d {
     }
 
     void Kit::delay(int milliseconds) {
+        kit2d::delay(milliseconds);
+    }
+
+    void delay(int milliseconds) {
         if (milliseconds > 0)
             platform::delay(milliseconds);
     }

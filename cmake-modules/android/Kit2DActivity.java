@@ -3,6 +3,10 @@ package org.kit2d;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.View;
 import android.view.HapticFeedbackConstants;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -23,6 +27,69 @@ public class Kit2DActivity extends SDLActivity {
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private GameEventListener gameEventListener;
+    private final RemoteDirectionInput directions = new RemoteDirectionInput();
+
+    protected final View contentView() {
+        return mLayout;
+    }
+
+    protected boolean handleBackAsEscape() { return false; }
+    protected boolean coalesceRemoteDirections() { return false; }
+
+    protected final boolean hasPhysicalKeyboard() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device != null && !device.isVirtual() &&
+                    device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        final int key = event.getKeyCode();
+        if (coalesceRemoteDirections() &&
+                (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) &&
+                (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP)) {
+            directions.accept(key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1,
+                    event.getAction() == KeyEvent.ACTION_DOWN && !event.isCanceled(),
+                    event.getRepeatCount() > 0, event.getEventTime(), SystemClock.uptimeMillis(),
+                    (event.getSource() & InputDevice.SOURCE_HDMI) == InputDevice.SOURCE_HDMI);
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BACK && handleBackAsEscape()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) onBackPressed();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    protected final long consumeRemoteDirections() {
+        return directions.consume(SystemClock.uptimeMillis());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus) directions.cancel();
+        super.onWindowFocusChanged(hasFocus);
+    }
+
+    @Override
+    protected void onPause() {
+        directions.cancel();
+        super.onPause();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (!handleBackAsEscape()) {
+            super.onBackPressed();
+            return;
+        }
+        onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
+        onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE);
+    }
 
     // Call on the UI thread. Passing null removes the listener.
     public final void setGameEventListener(GameEventListener listener) {

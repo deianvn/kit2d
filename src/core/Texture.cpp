@@ -3,6 +3,7 @@
 #include "Context.hpp"
 
 #include <stdexcept>
+#include <limits>
 
 namespace kit2d {
 
@@ -47,13 +48,37 @@ namespace kit2d {
         return texture;
     }
 
-    Texture Texture::fromRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch) {
-        if (width <= 0 || height <= 0 || !pixels || pitch < static_cast<std::size_t>(width) * 4)
+    static void checkRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch) {
+        if (width <= 0 || height <= 0 || !pixels || pitch > std::numeric_limits<int>::max() ||
+            pitch / 4 < static_cast<std::size_t>(width))
             throw std::invalid_argument("Invalid RGBA texture");
+    }
+
+    Texture Texture::fromRgba(int width, int height, const std::uint8_t* pixels, std::size_t pitch) {
+        checkRgba(width, height, pixels, pitch);
         Texture texture;
         texture.resource = Context::renderer().createRgbaTexture({width, height}, pixels, pitch);
         if (!texture.resource) throw std::runtime_error("Backend does not support RGBA image uploads");
         return texture;
+    }
+
+    Texture Texture::streaming(int width, int height, TextureFilter filter, BlendMode blend) {
+        if (width <= 0 || height <= 0)
+            throw std::invalid_argument("Invalid streaming texture dimensions");
+        Texture texture;
+        texture.resource = Context::renderer().createStreamingTexture({width, height}, filter, blend);
+        if (!texture.resource) throw std::runtime_error("Backend returned an empty streaming texture");
+        return texture;
+    }
+
+    void Texture::updateRgba(const std::uint8_t* pixels, std::size_t pitch) {
+        checkRgba(getSize().x, getSize().y, pixels, pitch);
+        Context::renderer().updateRgba(*resource, pixels, pitch);
+    }
+
+    void Texture::setFilter(TextureFilter filter) {
+        if (!resource) throw std::logic_error("Cannot filter an empty texture");
+        Context::renderer().setTextureFilter(*resource, filter);
     }
 
 }

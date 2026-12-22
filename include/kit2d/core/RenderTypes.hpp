@@ -22,6 +22,7 @@ namespace kit2d {
     };
 
     enum class BlendMode { Opaque, Alpha };
+    enum class TextureFilter { Nearest, Linear };
 
 }
 
