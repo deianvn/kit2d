@@ -2,6 +2,7 @@
 #include "kit2d/core/Log.hpp"
 #include "../platform/GlContextInternal.hpp"
 #include <algorithm>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -78,6 +79,7 @@ namespace kit2d {
             void*
         ) {};
         unsigned (*getError)() {};
+        void (*getAttachment)(unsigned, unsigned, unsigned, int*) {};
 
         explicit Impl(const GlContextConfig& settings)
             : native(platform::createOffscreenGlContext(settings)), config(settings) {
@@ -108,12 +110,31 @@ namespace kit2d {
                 function<decltype(checkFramebuffer)>(*native, "glCheckFramebufferStatus");
             readPixels = function<decltype(readPixels)>(*native, "glReadPixels");
             getError = function<decltype(getError)>(*native, "glGetError");
+            getAttachment = function<decltype(getAttachment)>(
+                *native, "glGetFramebufferAttachmentParameteriv"
+            );
             getInteger = function<GetInteger>(*native, "glGetIntegerv");
         }
         int integer(unsigned key) const {
             int value {};
             getInteger(key, &value);
             return value;
+        }
+        std::string describeFramebuffer(unsigned target) const {
+            const auto binding = integer(target == readTarget ? 0x8caa : 0x8ca6);
+            std::ostringstream text;
+            text << binding << " status=0x" << std::hex << checkFramebuffer(target);
+            if (binding) {
+                for (const auto attachment : { colorAttachment, 0x8d00u, 0x8d20u }) {
+                    int type {}, name {};
+                    getAttachment(target, attachment, 0x8cd0 /* OBJECT_TYPE */, &type);
+                    if (type)
+                        getAttachment(target, attachment, 0x8cd1 /* OBJECT_NAME */, &name);
+                    text << " attachment=0x" << attachment << "/0x" << type << "/" << std::dec
+                         << name << std::hex;
+                }
+            }
+            return text.str();
         }
     };
 
@@ -205,10 +226,18 @@ namespace kit2d {
         if (!width || !height || width > gl.width || height > gl.height)
             throw std::runtime_error("Kit2D: GPU frame exceeds its offscreen framebuffer");
         const auto precedingError = gl.getError();
-        if (precedingError)
+        if (precedingError) {
+            const auto draw = gl.describeFramebuffer(drawTarget);
+            const auto read = gl.describeFramebuffer(readTarget);
+            const auto oldRead = gl.integer(0x8caa);
+            gl.bindFramebuffer(readTarget, gl.fbo);
+            const auto host = gl.describeFramebuffer(readTarget);
+            gl.bindFramebuffer(readTarget, oldRead);
             throw std::runtime_error(
-                "Kit2D: core OpenGL error before frame capture: " + std::to_string(precedingError)
+                "Kit2D: core OpenGL error before frame capture: " + std::to_string(precedingError) +
+                "; draw FBO " + draw + "; read FBO " + read + "; host FBO " + host
             );
+        }
         std::vector<std::uint8_t> pixels(std::size_t(width) * height * 4);
         const int oldRead = gl.integer(0x8caa), oldBuffer = gl.integer(0x88ed);
         constexpr unsigned packKeys[] { 0x0d05, 0x0d02, 0x0d03, 0x0d04 };

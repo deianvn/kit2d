@@ -70,6 +70,24 @@ int main() {
                 rejected = true;
             }
             require(rejected, "Oversized readback is rejected");
+            unsigned incomplete {};
+            proc<void (*)(int, unsigned*)>(first, "glGenFramebuffers")(1, &incomplete);
+            proc<void (*)(unsigned, unsigned)>(first, "glBindFramebuffer")(0x8ca9, incomplete);
+            proc<void (*)(unsigned)>(first, "glClear")(0x4000);
+            rejected = false;
+            try {
+                first.readRgba(4, 8, false);
+            } catch (const std::runtime_error& error) {
+                const std::string message = error.what();
+                rejected = message.find("1286") != std::string::npos &&
+                    message.find("status=0x8cd7") != std::string::npos &&
+                    message.find("host FBO") != std::string::npos;
+            }
+            require(rejected, "Core framebuffer errors identify the incomplete FBO separately from the host");
+            int stillBound {};
+            proc<void (*)(unsigned, int*)>(first, "glGetIntegerv")(0x8ca6, &stillBound);
+            require(static_cast<unsigned>(stillBound) == incomplete, "Error diagnostics preserve core bindings");
+            proc<void (*)(int, const unsigned*)>(first, "glDeleteFramebuffers")(1, &incomplete);
         }
         bool migrated = false;
         std::thread worker([&] {
