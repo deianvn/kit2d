@@ -37,6 +37,7 @@ namespace kit2d {
     const uint32_t Flags::WINDOW_TOOLTIP = 1u << 18;
     const uint32_t Flags::WINDOW_POPUP_MENU = 1u << 19;
     const uint32_t Flags::WINDOW_UI = 1u << 20;
+    const uint32_t Flags::WINDOW_TRANSPARENT = 1u << 21;
 
     const int Flags::WINDOWPOS_CENTERED = std::numeric_limits<int>::min();
     const int Flags::WINDOWPOS_UNDEFINED = std::numeric_limits<int>::min() + 1;

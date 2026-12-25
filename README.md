@@ -58,6 +58,9 @@ for (;;) {
 Use `window.controllers()` for initial devices, then handle `ControllerInfo`
 and `DeviceRemoved` for hotplug. Use `Texture::streaming()` and `updateRgba()`
 for changing video frames and `PcmStream` for signed stereo samples.
+Set `WindowConfig::transparent` for a composited overlay above a native video
+surface. Clear with alpha zero to reveal the surface below; the default window
+remains opaque. The host platform owns placement of any native underlay.
 
 ### Offscreen GPU producers (0.7.2)
 

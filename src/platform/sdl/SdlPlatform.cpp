@@ -60,6 +60,7 @@ namespace kit2d::platform {
                 // Kit2D creates top-level windows. SDL3's popup window types require a parent.
                 { Flags::WINDOW_TOOLTIP, SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP },
                 { Flags::WINDOW_POPUP_MENU, SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP },
+                { Flags::WINDOW_TRANSPARENT, SDL_WINDOW_TRANSPARENT },
             };
             const auto properties = SDL_CreateProperties();
             if (!properties)

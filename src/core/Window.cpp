@@ -16,6 +16,7 @@ namespace kit2d {
     Window::Window(const WindowConfig& config)
         : Window(config.windowTitle.c_str(), Flags::WINDOWPOS_CENTERED, Flags::WINDOWPOS_CENTERED,
                  config.width, config.height, Flags::WINDOW_UI | Flags::WINDOW_ALLOW_HIGHDPI |
+                 (config.transparent ? Flags::WINDOW_TRANSPARENT : 0u) |
                  (config.hidden ? Flags::WINDOW_HIDDEN : config.fullscreen
                     ? Flags::WINDOW_FULLSCREEN_DESKTOP : Flags::WINDOW_RESIZABLE)) {}
 

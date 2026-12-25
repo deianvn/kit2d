@@ -22,6 +22,7 @@ namespace kit2d {
         int height { 720 };
         bool fullscreen {};
         bool hidden {};
+        bool transparent {};
     };
 
     class Window {
