@@ -8,9 +8,43 @@
 
 namespace kit2d {
     namespace {
-        constexpr unsigned framebufferTarget = 0x8d40, readTarget = 0x8ca8, drawTarget = 0x8ca9;
-        constexpr unsigned textureTarget = 0x0de1, renderbufferTarget = 0x8d41;
-        constexpr unsigned colorAttachment = 0x8ce0;
+        // OpenGL / OpenGL ES constants kept local so this file compiles without
+        // platform-specific GL headers across CGL, EAGL, EGL, and headless builds.
+        constexpr unsigned kGlTexture2d = 0x0de1;
+        constexpr unsigned kGlRgba = 0x1908;
+        constexpr unsigned kGlRgba8 = 0x8058;
+        constexpr unsigned kGlUnsignedByte = 0x1401;
+        constexpr unsigned kGlNearest = 0x2600;
+        constexpr unsigned kGlTextureMagFilter = 0x2800;
+        constexpr unsigned kGlTextureMinFilter = 0x2801;
+        constexpr unsigned kGlMaxTextureSize = 0x0d33;
+        constexpr unsigned kGlTextureBinding2d = 0x8069;
+
+        constexpr unsigned kGlFramebuffer = 0x8d40;
+        constexpr unsigned kGlReadFramebuffer = 0x8ca8;
+        constexpr unsigned kGlDrawFramebuffer = 0x8ca9;
+        constexpr unsigned kGlDrawFramebufferBinding = 0x8ca6;
+        constexpr unsigned kGlReadFramebufferBinding = 0x8caa;
+        constexpr unsigned kGlFramebufferComplete = 0x8cd5;
+        constexpr unsigned kGlFramebufferAttachmentObjectType = 0x8cd0;
+        constexpr unsigned kGlFramebufferAttachmentObjectName = 0x8cd1;
+        constexpr unsigned kGlColorAttachment0 = 0x8ce0;
+        constexpr unsigned kGlDepthAttachment = 0x8d00;
+        constexpr unsigned kGlStencilAttachment = 0x8d20;
+        constexpr unsigned kGlDepthStencilAttachment = 0x821a;
+
+        constexpr unsigned kGlRenderbuffer = 0x8d41;
+        constexpr unsigned kGlRenderbufferBinding = 0x8ca7;
+        constexpr unsigned kGlDepthComponent24 = 0x81a6;
+        constexpr unsigned kGlDepth24Stencil8 = 0x88f0;
+
+        constexpr unsigned kGlPixelPackBuffer = 0x88eb;
+        constexpr unsigned kGlPixelPackBufferBinding = 0x88ed;
+        constexpr unsigned kGlPackRowLength = 0x0d02;
+        constexpr unsigned kGlPackSkipRows = 0x0d03;
+        constexpr unsigned kGlPackSkipPixels = 0x0d04;
+        constexpr unsigned kGlPackAlignment = 0x0d05;
+
         template <class T> T function(const platform::NativeGlContext& context, const char* name) {
             const auto proc = context.getProcAddress(name);
             if (!proc)
@@ -121,15 +155,20 @@ namespace kit2d {
             return value;
         }
         std::string describeFramebuffer(unsigned target) const {
-            const auto binding = integer(target == readTarget ? 0x8caa : 0x8ca6);
+            const auto binding = integer(
+                target == kGlReadFramebuffer ? kGlReadFramebufferBinding : kGlDrawFramebufferBinding
+            );
             std::ostringstream text;
             text << binding << " status=0x" << std::hex << checkFramebuffer(target);
             if (binding) {
-                for (const auto attachment : { colorAttachment, 0x8d00u, 0x8d20u }) {
+                for (const auto attachment :
+                     { kGlColorAttachment0, kGlDepthAttachment, kGlStencilAttachment }) {
                     int type {}, name {};
-                    getAttachment(target, attachment, 0x8cd0 /* OBJECT_TYPE */, &type);
+                    getAttachment(target, attachment, kGlFramebufferAttachmentObjectType, &type);
                     if (type)
-                        getAttachment(target, attachment, 0x8cd1 /* OBJECT_NAME */, &name);
+                        getAttachment(
+                            target, attachment, kGlFramebufferAttachmentObjectName, &name
+                        );
                     text << " attachment=0x" << attachment << "/0x" << type << "/" << std::dec
                          << name << std::hex;
                 }
@@ -175,42 +214,46 @@ namespace kit2d {
         if (width == gl.width && height == gl.height && gl.fbo)
             return;
         gl.loadFunctions();
-        const auto limit = static_cast<unsigned>(gl.integer(0x0d33 /* MAX_TEXTURE_SIZE */));
+        const auto limit = static_cast<unsigned>(gl.integer(kGlMaxTextureSize));
         if (!width || !height || width > limit || height > limit ||
             std::uint64_t(width) * height > 16 * 1024 * 1024)
             throw std::runtime_error("Kit2D: unsupported offscreen framebuffer dimensions");
-        const int oldDraw = gl.integer(0x8ca6), oldRead = gl.integer(0x8caa);
-        const int oldTexture = gl.integer(0x8069), oldRenderbuffer = gl.integer(0x8ca7);
+        const int oldDraw = gl.integer(kGlDrawFramebufferBinding);
+        const int oldRead = gl.integer(kGlReadFramebufferBinding);
+        const int oldTexture = gl.integer(kGlTextureBinding2d);
+        const int oldRenderbuffer = gl.integer(kGlRenderbufferBinding);
         if (!gl.fbo)
             gl.generateFramebuffer(1, &gl.fbo);
         if (!gl.color)
             gl.generateTexture(1, &gl.color);
-        gl.bindFramebuffer(framebufferTarget, gl.fbo);
-        gl.bindTexture(textureTarget, gl.color);
+        gl.bindFramebuffer(kGlFramebuffer, gl.fbo);
+        gl.bindTexture(kGlTexture2d, gl.color);
         gl.textureImage(
-            textureTarget, 0, 0x8058 /* RGBA8 */, width, height, 0, 0x1908, 0x1401, nullptr
+            kGlTexture2d, 0, kGlRgba8, width, height, 0, kGlRgba, kGlUnsignedByte, nullptr
         );
-        gl.textureParameter(textureTarget, 0x2801, 0x2600);
-        gl.textureParameter(textureTarget, 0x2800, 0x2600);
-        gl.attachTexture(framebufferTarget, colorAttachment, textureTarget, gl.color, 0);
+        gl.textureParameter(kGlTexture2d, kGlTextureMinFilter, kGlNearest);
+        gl.textureParameter(kGlTexture2d, kGlTextureMagFilter, kGlNearest);
+        gl.attachTexture(kGlFramebuffer, kGlColorAttachment0, kGlTexture2d, gl.color, 0);
         if (gl.config.depth || gl.config.stencil) {
             if (!gl.depth)
                 gl.generateRenderbuffer(1, &gl.depth);
-            gl.bindRenderbuffer(renderbufferTarget, gl.depth);
+            gl.bindRenderbuffer(kGlRenderbuffer, gl.depth);
             gl.renderbufferStorage(
-                renderbufferTarget,
-                gl.config.stencil ? 0x88f0 /* DEPTH24_STENCIL8 */ : 0x81a6 /* DEPTH_COMPONENT24 */,
+                kGlRenderbuffer,
+                gl.config.stencil ? kGlDepth24Stencil8 : kGlDepthComponent24,
                 width, height
             );
             gl.attachRenderbuffer(
-                framebufferTarget, gl.config.stencil ? 0x821a : 0x8d00, renderbufferTarget, gl.depth
+                kGlFramebuffer,
+                gl.config.stencil ? kGlDepthStencilAttachment : kGlDepthAttachment,
+                kGlRenderbuffer, gl.depth
             );
         }
-        const bool complete = gl.checkFramebuffer(framebufferTarget) == 0x8cd5;
-        gl.bindTexture(textureTarget, oldTexture);
-        gl.bindRenderbuffer(renderbufferTarget, oldRenderbuffer);
-        gl.bindFramebuffer(drawTarget, oldDraw);
-        gl.bindFramebuffer(readTarget, oldRead);
+        const bool complete = gl.checkFramebuffer(kGlFramebuffer) == kGlFramebufferComplete;
+        gl.bindTexture(kGlTexture2d, oldTexture);
+        gl.bindRenderbuffer(kGlRenderbuffer, oldRenderbuffer);
+        gl.bindFramebuffer(kGlDrawFramebuffer, oldDraw);
+        gl.bindFramebuffer(kGlReadFramebuffer, oldRead);
         if (!complete)
             throw std::runtime_error("Kit2D: offscreen framebuffer allocation failed");
         gl.width = width;
@@ -227,31 +270,34 @@ namespace kit2d {
             throw std::runtime_error("Kit2D: GPU frame exceeds its offscreen framebuffer");
         const auto precedingError = gl.getError();
         if (precedingError) {
-            const auto draw = gl.describeFramebuffer(drawTarget);
-            const auto read = gl.describeFramebuffer(readTarget);
-            const auto oldRead = gl.integer(0x8caa);
-            gl.bindFramebuffer(readTarget, gl.fbo);
-            const auto host = gl.describeFramebuffer(readTarget);
-            gl.bindFramebuffer(readTarget, oldRead);
+            const auto draw = gl.describeFramebuffer(kGlDrawFramebuffer);
+            const auto read = gl.describeFramebuffer(kGlReadFramebuffer);
+            const auto oldRead = gl.integer(kGlReadFramebufferBinding);
+            gl.bindFramebuffer(kGlReadFramebuffer, gl.fbo);
+            const auto host = gl.describeFramebuffer(kGlReadFramebuffer);
+            gl.bindFramebuffer(kGlReadFramebuffer, oldRead);
             throw std::runtime_error(
-                "Kit2D: core OpenGL error before frame capture: " + std::to_string(precedingError) +
+                "Kit2D: OpenGL error before frame capture: " + std::to_string(precedingError) +
                 "; draw FBO " + draw + "; read FBO " + read + "; host FBO " + host
             );
         }
         std::vector<std::uint8_t> pixels(std::size_t(width) * height * 4);
-        const int oldRead = gl.integer(0x8caa), oldBuffer = gl.integer(0x88ed);
-        constexpr unsigned packKeys[] { 0x0d05, 0x0d02, 0x0d03, 0x0d04 };
+        const int oldRead = gl.integer(kGlReadFramebufferBinding);
+        const int oldBuffer = gl.integer(kGlPixelPackBufferBinding);
+        constexpr unsigned packKeys[] {
+            kGlPackAlignment, kGlPackRowLength, kGlPackSkipRows, kGlPackSkipPixels
+        };
         int previous[4] {};
         for (int i = 0; i < 4; ++i) {
             previous[i] = gl.integer(packKeys[i]);
             gl.pixelStore(packKeys[i], i == 0 ? 1 : 0);
         }
-        gl.bindBuffer(0x88eb /* PIXEL_PACK_BUFFER */, 0);
-        gl.bindFramebuffer(readTarget, gl.fbo);
-        gl.readPixels(0, 0, width, height, 0x1908, 0x1401, pixels.data());
+        gl.bindBuffer(kGlPixelPackBuffer, 0);
+        gl.bindFramebuffer(kGlReadFramebuffer, gl.fbo);
+        gl.readPixels(0, 0, width, height, kGlRgba, kGlUnsignedByte, pixels.data());
         const auto error = gl.getError();
-        gl.bindFramebuffer(readTarget, oldRead);
-        gl.bindBuffer(0x88eb, oldBuffer);
+        gl.bindFramebuffer(kGlReadFramebuffer, oldRead);
+        gl.bindBuffer(kGlPixelPackBuffer, oldBuffer);
         for (int i = 0; i < 4; ++i)
             gl.pixelStore(packKeys[i], previous[i]);
         if (error)

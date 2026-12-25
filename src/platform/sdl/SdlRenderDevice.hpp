@@ -17,6 +17,7 @@ namespace kit2d::platform {
         std::unique_ptr<TextureResource> createRgbaTexture(Point size, const std::uint8_t* pixels, std::size_t pitch) override;
         std::unique_ptr<TextureResource> createStreamingTexture(Point size, TextureFilter filter, BlendMode blend) override;
         void updateRgba(const TextureResource& texture, const std::uint8_t* pixels, std::size_t pitch) override;
+        void updateRgbaRegion(const TextureResource& texture, const Rect& rect, const std::uint8_t* pixels, std::size_t pitch) override;
         void setTextureFilter(const TextureResource& texture, TextureFilter filter) override;
         void setLogicalSize(Point size) override;
         Point getPhysicalOutputSize() const override;

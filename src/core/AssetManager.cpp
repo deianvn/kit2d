@@ -67,7 +67,7 @@ namespace kit2d {
         }
 
         // All publications happen on the owner thread. A job stays queued until publication succeeds.
-        bool step(bool wait) {
+        bool step([[maybe_unused]] bool wait) {
             Job job;
             {
                 [[maybe_unused]] auto lock = lockQueue();

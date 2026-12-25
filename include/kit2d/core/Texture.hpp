@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "Point.hpp"
+#include "Rect.hpp"
 #include "RenderTypes.hpp"
 
 namespace kit2d {
@@ -41,6 +42,7 @@ namespace kit2d {
         static Texture streaming(int width, int height, TextureFilter filter = TextureFilter::Linear,
                                  BlendMode blend = BlendMode::Opaque);
         void updateRgba(const std::uint8_t* pixels, std::size_t pitch);
+        void updateRgbaRegion(const Rect& rect, const std::uint8_t* pixels, std::size_t pitch);
         void setFilter(TextureFilter filter);
 
     private:

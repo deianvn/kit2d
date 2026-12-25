@@ -75,10 +75,10 @@ namespace kit2d {
     void Stage::prepare() {
     }
 
-    void Stage::update(float deltaTime) {
+    void Stage::update([[maybe_unused]] float deltaTime) {
     }
 
-    void Stage::render(SpriteBatch& spriteBatch) {
+    void Stage::render([[maybe_unused]] SpriteBatch& spriteBatch) {
     }
 
 }

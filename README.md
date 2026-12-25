@@ -22,7 +22,7 @@ Add the checkout with `add_subdirectory(path/to/kit2d)`, or install the desktop 
 ```cmake
 cmake_minimum_required(VERSION 3.24)
 project(my_game LANGUAGES CXX)
-find_package(Kit2D 0.7 CONFIG REQUIRED)
+find_package(Kit2D 0.8 CONFIG REQUIRED)
 kit2d_add_game(my-game ASSETS assets SOURCES main.cpp)
 ```
 
@@ -56,13 +56,14 @@ for (;;) {
 ```
 
 Use `window.controllers()` for initial devices, then handle `ControllerInfo`
-and `DeviceRemoved` for hotplug. Use `Texture::streaming()` and `updateRgba()`
-for changing video frames and `PcmStream` for signed stereo samples.
+and `DeviceRemoved` for hotplug. Use `Texture::streaming()`, `updateRgba()`,
+and `updateRgbaRegion()` for changing video frames or reusable overlay textures,
+and `PcmStream` for signed stereo samples.
 Set `WindowConfig::transparent` for a composited overlay above a native video
 surface. Clear with alpha zero to reveal the surface below; the default window
 remains opaque. The host platform owns placement of any native underlay.
 
-### Offscreen GPU producers (0.7.2)
+### Offscreen GPU producers (0.8)
 
 [`OffscreenGlContext`](include/kit2d/core/OffscreenGlContext.hpp) provides an
 independent OpenGL Core context on macOS, or OpenGL ES 3 through EGL on

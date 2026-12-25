@@ -134,6 +134,11 @@ namespace kit2d::platform {
         checkSdl(SDL_UpdateTexture(nativeTexture(texture), nullptr, pixels, static_cast<int>(pitch)));
     }
 
+    void SdlRenderDevice::updateRgbaRegion(const TextureResource& texture, const Rect& rect, const std::uint8_t* pixels, std::size_t pitch) {
+        const SDL_Rect area { rect.x, rect.y, rect.width, rect.height };
+        checkSdl(SDL_UpdateTexture(nativeTexture(texture), &area, pixels, static_cast<int>(pitch)));
+    }
+
     void SdlRenderDevice::setTextureFilter(const TextureResource& texture, TextureFilter filter) {
         checkSdl(SDL_SetTextureScaleMode(nativeTexture(texture),
             filter == TextureFilter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST));

@@ -162,11 +162,23 @@ namespace {
                     "Click release was lost");
         test::check(std::get<KeyEvent>(frame.controls.at(0)).text == '!', "Expected shifted text");
         test::check(window.getInput().keys.isPressed(Key::Num1), "Polling must update the snapshot too");
-        auto texture = Texture::streaming(1, 1, TextureFilter::Nearest);
-        const std::uint8_t pixel[] { 10, 100, 200, 255 };
-        texture.updateRgba(pixel, sizeof(pixel));
+        auto texture = Texture::streaming(4, 4, TextureFilter::Nearest);
+        const std::uint8_t pixels[4 * 4 * 4] {};
+        texture.updateRgba(pixels, 4 * 4);
+        const std::uint8_t patch[2 * 2 * 4] {
+            10, 100, 200, 255, 20, 110, 210, 255,
+            30, 120, 220, 255, 40, 130, 230, 255
+        };
+        texture.updateRgbaRegion({1, 1, 2, 2}, patch, 2 * 4);
+        bool outOfBoundsRejected = false;
+        try {
+            texture.updateRgbaRegion({3, 3, 2, 2}, patch, 2 * 4);
+        } catch (const std::invalid_argument&) {
+            outOfBoundsRejected = true;
+        }
+        test::check(outOfBoundsRejected, "Out-of-bounds partial texture update must be rejected");
         texture.setFilter(TextureFilter::Linear);
-        graphics.draw(texture, {10, 10, 100, 100});
+        graphics.draw(TextureView(texture, {1, 1, 2, 2}), {10, 10, 100, 100});
         graphics.present();
     }
 

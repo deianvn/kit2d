@@ -76,6 +76,17 @@ namespace kit2d {
         Context::renderer().updateRgba(*resource, pixels, pitch);
     }
 
+    void Texture::updateRgbaRegion(const Rect& rect, const std::uint8_t* pixels, std::size_t pitch) {
+        if (!resource) throw std::logic_error("Cannot update an empty texture");
+        const auto size = getSize();
+        if (rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 ||
+            rect.x + rect.width > size.x || rect.y + rect.height > size.y) {
+            throw std::invalid_argument("Texture update region is out of bounds");
+        }
+        checkRgba(rect.width, rect.height, pixels, pitch);
+        Context::renderer().updateRgbaRegion(*resource, rect, pixels, pitch);
+    }
+
     void Texture::setFilter(TextureFilter filter) {
         if (!resource) throw std::logic_error("Cannot filter an empty texture");
         Context::renderer().setTextureFilter(*resource, filter);

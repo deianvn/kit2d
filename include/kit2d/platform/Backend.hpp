@@ -125,6 +125,9 @@ namespace kit2d::platform {
         virtual void updateRgba(const TextureResource&, const std::uint8_t*, std::size_t) {
             throw std::logic_error("Backend does not support texture updates");
         }
+        virtual void updateRgbaRegion(const TextureResource&, const Rect&, const std::uint8_t*, std::size_t) {
+            throw std::logic_error("Backend does not support partial texture updates");
+        }
         virtual void setTextureFilter(const TextureResource&, TextureFilter) {
             throw std::logic_error("Backend does not support texture filtering");
         }
