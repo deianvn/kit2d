@@ -16,6 +16,7 @@ namespace kit2d {
         float x {}, y {};
         bool leftClick {}, rightClick {};
         int scrollY {};
+        float scrollDeltaY {};
     };
 
     struct TouchEvent {

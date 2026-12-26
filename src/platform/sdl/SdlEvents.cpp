@@ -46,10 +46,19 @@ namespace kit2d::platform {
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             input.scrollMouse(event.wheel.integer_x, event.wheel.integer_y);
-            if (frame && event.wheel.y != 0)
+            if (frame && event.wheel.y != 0) {
+                float wx = event.wheel.mouse_x;
+                float wy = event.wheel.mouse_y;
+                if (wx == 0.0f && wy == 0.0f) {
+                    wx = lastMouseX;
+                    wy = lastMouseY;
+                } else {
+                    toRender(wx, wy);
+                }
                 frame->pointerEvents.emplace_back(
-                    PointerEvent { 0, 0, false, false, event.wheel.y > 0 ? 1 : -1 }
+                    PointerEvent { wx, wy, false, false, event.wheel.y > 0 ? 1 : -1, event.wheel.y }
                 );
+            }
             break;
         case SDL_EVENT_FINGER_DOWN:
         case SDL_EVENT_FINGER_MOTION:
@@ -89,6 +98,8 @@ namespace kit2d::platform {
     void SdlEvents::cancel(InputWriter& input) {
         input.reset();
         mouseHeld = false;
+        pointerLeftDown = false;
+        pointerRightDown = false;
         primaryFinger.reset();
         if (auto* frame = input.events()) {
             frame->controls.emplace_back(WindowEvent::FocusLost);
@@ -111,6 +122,8 @@ namespace kit2d::platform {
             return;
         float x = event.x, y = event.y;
         toRender(x, y);
+        lastMouseX = x;
+        lastMouseY = y;
         if (mouseHeld)
             frame->pointerEvents.emplace_back(TouchEvent { TouchPhase::Move, x, y, true });
         else
@@ -140,6 +153,8 @@ namespace kit2d::platform {
             return;
         float x = event.x, y = event.y;
         toRender(x, y);
+        lastMouseX = x;
+        lastMouseY = y;
         const bool left = button == MouseButton::Primary;
         if (left && (down ? input.mouseMode() == MouseMode::EmulateTouch : mouseHeld)) {
             mouseHeld = down;
@@ -147,7 +162,15 @@ namespace kit2d::platform {
                 TouchEvent { down ? TouchPhase::Down : TouchPhase::Up, x, y, true }
             );
         } else if (down) {
-            frame->pointerEvents.emplace_back(PointerEvent { x, y, left, !left });
+            if (left) pointerLeftDown = true;
+            else pointerRightDown = true;
+        } else {
+            const bool wasDown = left ? pointerLeftDown : pointerRightDown;
+            if (left) pointerLeftDown = false;
+            else pointerRightDown = false;
+            if (wasDown) {
+                frame->pointerEvents.emplace_back(PointerEvent { x, y, left, !left });
+            }
         }
     }
 

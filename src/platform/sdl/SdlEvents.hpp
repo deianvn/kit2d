@@ -31,5 +31,9 @@ namespace kit2d::platform {
         SdlControllers controllers;
         std::optional<SDL_FingerID> primaryFinger;
         bool mouseHeld {};
+        bool pointerLeftDown {};
+        bool pointerRightDown {};
+        float lastMouseX {};
+        float lastMouseY {};
     };
 }
